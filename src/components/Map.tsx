@@ -212,7 +212,7 @@ const GeomanControls = () => {
 const CoordsDisplay = () => {
     const map = useMap();
     useEffect(() => {
-        const ctrl = L.control({ position: 'bottomright' });
+        const ctrl = new L.Control({ position: 'bottomright' });
         let container: HTMLDivElement;
         ctrl.onAdd = () => {
             container = L.DomUtil.create('div', '') as HTMLDivElement;
@@ -240,7 +240,7 @@ const CoordsDisplay = () => {
 const NorthArrow = () => {
     const map = useMap();
     useEffect(() => {
-        const ctrl = L.control({ position: 'topright' });
+        const ctrl = new L.Control({ position: 'topright' });
         ctrl.onAdd = () => {
             const div = L.DomUtil.create('div', '') as HTMLDivElement;
             div.style.cssText = 'background:rgba(255,255,255,0.85);backdrop-filter:blur(8px);border:1px solid rgba(0,0,0,0.1);border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.15);pointer-events:none;';
