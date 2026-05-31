@@ -1,3 +1,4 @@
+// MapLayerGallery.tsx
 import { useState, useRef, useEffect } from 'react';
 import { FontAwesomeIcon, faMap, faChevronLeft, faChevronRight } from '../utils/Icons';
 
@@ -13,7 +14,6 @@ const MapLayerGallery = ({ baseLayer, onBaseLayerChange, isOpen, onToggle }: Map
     const [scrollPosition, setScrollPosition] = useState(0);
     const [maxScroll, setMaxScroll] = useState(0);
 
-    // Atualizar posição de scroll e calcular maxScroll
     useEffect(() => {
         const container = scrollContainerRef.current;
         if (!container) return;
@@ -92,7 +92,6 @@ const MapLayerGallery = ({ baseLayer, onBaseLayerChange, isOpen, onToggle }: Map
 
     return (
         <>
-            {/* Botão no Header */}
             <button
                 onClick={onToggle}
                 className={`flex items-center justify-center w-10 h-10 rounded-lg transition-all duration-200 ${isOpen
@@ -104,13 +103,10 @@ const MapLayerGallery = ({ baseLayer, onBaseLayerChange, isOpen, onToggle }: Map
                 <FontAwesomeIcon icon={faMap} className="text-lg" />
             </button>
 
-            {/* Carrossel com fundo blur igual à sidebar */}
             {isOpen && (
                 <div className="absolute top-full left-0 right-0 border-b border-gray-200/50 bg-white/95 backdrop-blur-xl z-10 shadow-xl">
-                    <div className="px-4 sm:px-6 py-3 space-y-2">
-                        {/* Botões e Container */}
+                    <div className="px-4 sm:px-6 py-0">
                         <div className="flex items-center gap-3">
-                            {/* Botão Esquerda - estilo arredondado */}
                             <button
                                 onClick={() => scroll('left')}
                                 className="shrink-0 flex items-center justify-center w-8 h-8 rounded-full bg-white/80 hover:bg-gray-100 transition-all duration-200 shadow-sm border border-gray-200/50"
@@ -119,55 +115,69 @@ const MapLayerGallery = ({ baseLayer, onBaseLayerChange, isOpen, onToggle }: Map
                                 <FontAwesomeIcon icon={faChevronLeft} className="text-gray-700 text-sm" />
                             </button>
 
-                            {/* Container de Scroll com centralização */}
                             <div
                                 ref={scrollContainerRef}
-                                className="flex-1 overflow-x-auto scroll-smooth"
+                                className="flex-1 overflow-x-auto overflow-y-visible scroll-smooth"
                                 style={{ scrollBehavior: 'smooth' }}
                             >
                                 <div className="flex justify-center">
-                                    <div className="flex gap-3 pb-1">
-                                        {maps.map((map) => (
-                                            <button
-                                                key={map.id}
-                                                onClick={() => handleSelect(map.id)}
-                                                className={`shrink-0 group relative rounded-lg overflow-hidden border-2 transition-all duration-200 w-36 h-28 ${baseLayer === map.id
-                                                    ? 'border-blue-500 ring-2 ring-blue-300'
-                                                    : 'border-gray-200 hover:border-gray-300'
-                                                    }`}
-                                            >
-                                                {/* Thumbnail */}
-                                                <img
-                                                    src={map.thumbnail}
-                                                    alt={map.name}
-                                                    className="w-full h-full object-cover group-hover:opacity-75 transition-opacity"
-                                                    onError={(e) => {
-                                                        (e.target as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect fill=%22%23e5e7eb%22 width=%22100%22 height=%22100%22/%3E%3C/svg%3E';
-                                                    }}
-                                                />
+                                    <div className="flex gap-3">
+                                        {maps.map((map) => {
+                                            const isSelected = baseLayer === map.id;
+                                            return (
+                                                <div
+                                                    key={map.id}
+                                                    className={`shrink-0 relative transition-all duration-200 rounded-xl mt-2.5 mb-1.5
+                                                        ${isSelected ? 'scale-[1.02]' : 'hover:scale-[1.01]'
+                                                        }`}
+                                                >
+                                                    <button
+                                                        onClick={() => handleSelect(map.id)}
+                                                        className={`relative rounded-xl w-32 h-24
+                                                            ${isSelected
+                                                                ? 'ring-4 ring-blue-500 shadow-lg'
+                                                                : 'ring-1 ring-gray-200/80 hover:ring-gray-300'
+                                                            }`}
+                                                    >
+                                                        <div className="w-full h-full rounded-xl overflow-hidden">
+                                                            <img
+                                                                src={map.thumbnail}
+                                                                alt={map.name}
+                                                                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                                                onError={(e) => {
+                                                                    (e.target as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect fill=%22%23e5e7eb%22 width=%22100%22 height=%22100%22/%3E%3C/svg%3E';
+                                                                }}
+                                                            />
+                                                        </div>
 
-                                                {/* Overlay */}
-                                                <div className={`absolute inset-0 flex flex-col items-center justify-center transition-colors ${baseLayer === map.id
-                                                    ? 'bg-blue-500/20'
-                                                    : 'bg-black/0 group-hover:bg-black/20'
-                                                    }`}>
-                                                    {baseLayer === map.id && (
-                                                        <div className="text-white text-2xl drop-shadow-lg">✓</div>
+                                                        <div className={`absolute bottom-0 left-0 right-0 px-1.5 py-1 rounded-b-xl transition-all duration-200
+                                                            ${isSelected
+                                                                ? 'bg-blue-500/90'
+                                                                : 'bg-gradient-to-t from-black/70 to-transparent group-hover:from-black/80'
+                                                            }`}>
+                                                            <p className={`text-[11px] font-medium truncate ${isSelected ? 'text-white' : 'text-white'}`}>
+                                                                {map.name}
+                                                            </p>
+                                                            <p className={`text-[9px] truncate ${isSelected ? 'text-blue-100' : 'text-gray-200'}`}>
+                                                                {map.description}
+                                                            </p>
+                                                        </div>
+                                                    </button>
+
+                                                    {isSelected && (
+                                                        <div className="absolute -top-2 -right-2 w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center shadow-md z-10">
+                                                            <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                                                            </svg>
+                                                        </div>
                                                     )}
                                                 </div>
-
-                                                {/* Labels */}
-                                                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-1.5">
-                                                    <p className="text-white text-xs font-semibold truncate">{map.name}</p>
-                                                    <p className="text-gray-200 text-[10px]">{map.description}</p>
-                                                </div>
-                                            </button>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
                                 </div>
                             </div>
 
-                            {/* Botão Direita - estilo arredondado */}
                             <button
                                 onClick={() => scroll('right')}
                                 className="shrink-0 flex items-center justify-center w-8 h-8 rounded-full bg-white/80 hover:bg-gray-100 transition-all duration-200 shadow-sm border border-gray-200/50"
@@ -175,34 +185,6 @@ const MapLayerGallery = ({ baseLayer, onBaseLayerChange, isOpen, onToggle }: Map
                             >
                                 <FontAwesomeIcon icon={faChevronRight} className="text-gray-700 text-sm" />
                             </button>
-                        </div>
-
-                        {/* Indicador de Posição - Estilo Apple (bolinhas cinza escuro) */}
-                        <div className="flex items-center justify-center gap-1.5">
-                            {maps.map((_, index) => {
-                                const dotPosition = index * (maxScroll / (maps.length - 1));
-                                const isActive = Math.abs(scrollPosition - dotPosition) < 50;
-
-                                return (
-                                    <button
-                                        key={index}
-                                        onClick={() => {
-                                            if (scrollContainerRef.current) {
-                                                const container = scrollContainerRef.current;
-                                                const targetScroll = index * (container.scrollWidth - container.clientWidth) / (maps.length - 1);
-                                                container.scrollTo({
-                                                    left: targetScroll,
-                                                    behavior: 'smooth'
-                                                });
-                                            }
-                                        }}
-                                        className={`rounded-full transition-all duration-300 ${isActive
-                                                ? 'w-2 h-2 bg-gray-700'
-                                                : 'w-1.5 h-1.5 bg-gray-400 hover:bg-gray-500'
-                                            }`}
-                                    />
-                                );
-                            })}
                         </div>
                     </div>
                 </div>
