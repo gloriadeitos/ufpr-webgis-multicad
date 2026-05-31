@@ -1,3 +1,12 @@
 @import "tailwindcss";
-@import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
+@import "@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css";
+
+/* Fix Tailwind preflight conflicting with Leaflet/Geoman */
+.leaflet-container svg {
+    display: inline;
+}
+
+.leaflet-pm-toolbar .leaflet-pm-icon {
+    display: block;
+}

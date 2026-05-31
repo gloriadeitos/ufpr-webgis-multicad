@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { MapContainer, useMap } from 'react-leaflet';
 import L, { Layer } from 'leaflet';
 import proj4 from 'proj4';
+import '@geoman-io/leaflet-geoman-free';
 import 'leaflet/dist/leaflet.css';
 
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -172,6 +173,90 @@ interface MapProps {
     layerVisibility: Record<string, boolean>;
 }
 
+// ─── Scale bar ────────────────────────────────────────────────────────────────
+const ScaleControl = () => {
+    const map = useMap();
+    useEffect(() => {
+        const ctrl = L.control.scale({ imperial: false, position: 'bottomleft' });
+        ctrl.addTo(map);
+        return () => { ctrl.remove(); };
+    }, [map]);
+    return null;
+};
+
+// ─── Geoman draw/select toolbar ───────────────────────────────────────────────
+const GeomanControls = () => {
+    const map = useMap();
+    useEffect(() => {
+        if (!(map as any).pm) return;
+        (map as any).pm.addControls({
+            position: 'topleft',
+            drawMarker: true,
+            drawPolyline: true,
+            drawPolygon: true,
+            drawCircle: true,
+            drawRectangle: true,
+            editMode: true,
+            dragMode: true,
+            cutPolygon: false,
+            removalMode: true,
+            rotateMode: false,
+        });
+        (map as any).pm.setLang('pt_br');
+        return () => { (map as any).pm.removeControls(); };
+    }, [map]);
+    return null;
+};
+
+// ─── Coordenadas do cursor (native L.control) ────────────────────────────────
+const CoordsDisplay = () => {
+    const map = useMap();
+    useEffect(() => {
+        const ctrl = L.control({ position: 'bottomright' });
+        let container: HTMLDivElement;
+        ctrl.onAdd = () => {
+            container = L.DomUtil.create('div', '') as HTMLDivElement;
+            container.style.cssText = 'background:rgba(255,255,255,0.85);backdrop-filter:blur(8px);border:1px solid rgba(0,0,0,0.1);border-radius:8px;padding:3px 8px;font-size:11px;font-family:monospace;color:#374151;box-shadow:0 1px 4px rgba(0,0,0,0.12);pointer-events:none;margin-bottom:4px;';
+            container.innerHTML = '—';
+            return container;
+        };
+        ctrl.addTo(map);
+        const onMove = (e: L.LeafletMouseEvent) => {
+            container.innerHTML = `${e.latlng.lat.toFixed(6)}°, ${e.latlng.lng.toFixed(6)}°`;
+        };
+        const onOut = () => { container.innerHTML = '—'; };
+        map.on('mousemove', onMove);
+        map.on('mouseout', onOut);
+        return () => {
+            map.off('mousemove', onMove);
+            map.off('mouseout', onOut);
+            ctrl.remove();
+        };
+    }, [map]);
+    return null;
+};
+
+// ─── Rosa dos ventos ──────────────────────────────────────────────────────────
+const NorthArrow = () => {
+    const map = useMap();
+    useEffect(() => {
+        const ctrl = L.control({ position: 'topright' });
+        ctrl.onAdd = () => {
+            const div = L.DomUtil.create('div', '') as HTMLDivElement;
+            div.style.cssText = 'background:rgba(255,255,255,0.85);backdrop-filter:blur(8px);border:1px solid rgba(0,0,0,0.1);border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.15);pointer-events:none;';
+            div.innerHTML = `<svg viewBox="0 0 40 40" width="28" height="28" style="display:inline;">
+  <polygon points="20,5 23,19 20,17 17,19" fill="#1a1a1a"/>
+  <polygon points="20,35 23,21 20,23 17,21" fill="#9ca3af"/>
+  <text x="20" y="14" text-anchor="middle" font-size="8" font-weight="700" fill="#1a1a1a" font-family="system-ui,sans-serif">N</text>
+</svg>`;
+            return div;
+        };
+        ctrl.addTo(map);
+        return () => { ctrl.remove(); };
+    }, [map]);
+    return null;
+};
+
 const Map = ({ baseLayer, layers, layerVisibility }: MapProps) => {
     return (
         <MapContainer
@@ -179,6 +264,7 @@ const Map = ({ baseLayer, layers, layerVisibility }: MapProps) => {
             zoom={13}
             style={{ height: '100%', width: '100%' }}
             className="z-0"
+            zoomControl={false}
         >
             <BaseLayerController baseLayer={baseLayer} />
             {layers.map(layer => (
@@ -188,8 +274,24 @@ const Map = ({ baseLayer, layers, layerVisibility }: MapProps) => {
                     visible={layerVisibility[layer.id] ?? true}
                 />
             ))}
+            <ScaleControl />
+            <GeomanControls />
+            <CoordsDisplay />
+            <NorthArrow />
+            <ZoomControl />
         </MapContainer>
     );
+};
+
+// zoom control posicionado top-right fora do stack padrão
+const ZoomControl = () => {
+    const map = useMap();
+    useEffect(() => {
+        const ctrl = L.control.zoom({ position: 'topright' });
+        ctrl.addTo(map);
+        return () => { ctrl.remove(); };
+    }, [map]);
+    return null;
 };
 
 export default Map;
