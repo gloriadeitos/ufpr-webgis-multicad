@@ -31,14 +31,14 @@ const LAYERS: LayerDockItem[] = [
     label: 'Ortofoto',
     file: '',
     type: 'raster' as const,
-    url: 'https://drive.usercontent.google.com/download?id=1CO6xWf9p-_AgNvGrFkJ3qB6k3tsQev_X&export=download&authuser=0&confirm=t',
+    url: 'https://github.com/gloriadeitos/ufpr-webgis-multicad/releases/download/ortofoto/ORTOFOTO.tif',
     opacity: 0.85,
     color: '#F97316',
     icon: faPanorama,
   },
 ];
 
-const DEFAULT_VISIBLE = new Set(['lotes', 'edificacao', 'eixo_rua']);
+const DEFAULT_VISIBLE = new Set(['lotes', 'edificacao', 'eixo_rua', 'ortofoto']);
 
 const Home = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -56,8 +56,12 @@ const Home = () => {
     const layer = LAYERS.find(l => l.id === id);
     if (!layer) return;
     const link = document.createElement('a');
-    link.href = `${import.meta.env.BASE_URL}Produtos/${layer.file}`;
-    link.download = layer.file;
+    const href = layer.file
+      ? `${import.meta.env.BASE_URL}Produtos/${layer.file}`
+      : (layer.url ?? '');
+    if (!href) return;
+    link.href = href;
+    link.download = layer.file || layer.label;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
