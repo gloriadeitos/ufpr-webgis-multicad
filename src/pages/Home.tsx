@@ -11,7 +11,7 @@ import {
   faBuilding,
   faWater,
   faTree,
-  faSatellite,
+  faPanorama,
 } from '../utils/Icons';
 
 const LAYERS: LayerDockItem[] = [
@@ -21,7 +21,7 @@ const LAYERS: LayerDockItem[] = [
   { id: 'edificacao', label: 'Edificação', file: 'edificacao.geojson', color: '#3B82F6', icon: faBuilding },
   { id: 'piscina', label: 'Piscina', file: 'piscina.geojson', color: '#06B6D4', icon: faWater },
   { id: 'area_verde', label: 'Área Verde', file: 'area_verde.geojson', color: '#10B981', icon: faTree },
-  { id: 'ortoimagem', label: 'Ortoimagem', file: 'ortoimagem.geojson', color: '#F97316', icon: faSatellite },
+  { id: 'ortoimagem', label: 'Ortoimagem', file: 'ortoimagem.geojson', color: '#F97316', icon: faPanorama },
 ];
 
 const Home = () => {

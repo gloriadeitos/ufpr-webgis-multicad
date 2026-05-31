@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node -e \"require('fs').copyFileSync('node_modules/@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css','public/leaflet-geoman.css')\"",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"
