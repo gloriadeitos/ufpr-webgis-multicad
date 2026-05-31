@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { MapContainer, useMap } from 'react-leaflet';
-import L, { Layer } from 'leaflet';
+import L from 'leaflet';
 import proj4 from 'proj4';
 import '@geoman-io/leaflet-geoman-free';
 import MapLegend from './MapLegend';
