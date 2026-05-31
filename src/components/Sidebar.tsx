@@ -1,110 +1,90 @@
-import { FontAwesomeIcon, faXmark, faLinkedin as faLinkedinBrand, faGithub as faGithubBrand } from '../utils/Icons';
+import { FontAwesomeIcon, faXmark, faLinkedin as faLinkedinBrand } from '../utils/Icons';
 
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-// Dados dos alunos (substitua pelos dados reais)
 const alunos = [
   {
-    nome: "João Silva",
-    linkedin: "https://linkedin.com/in/joaosilva",
-    github: "https://github.com/joaosilva",
-    contribuicoes: "Mapa base, integração Leaflet, estrutura do projeto",
-    foto: "https://ui-avatars.com/api/?name=João+Silva&background=0D9488&color=fff"
+    nome: 'Alexandre Manicka da Silva',
+    linkedin: 'https://www.linkedin.com/in/alexandre-manicka-da-silva-322b9a3aa/',
+    foto: 'https://ui-avatars.com/api/?name=Alexandre+Manicka&background=1a1a1a&color=fff&bold=true&size=128',
   },
   {
-    nome: "Maria Santos",
-    linkedin: "https://linkedin.com/in/mariasantos",
-    github: "https://github.com/mariasantos",
-    contribuicoes: "Camadas vetoriais, sidebar, controles de visibilidade",
-    foto: "https://ui-avatars.com/api/?name=Maria+Santos&background=0D9488&color=fff"
+    nome: 'Bruna Löeffler',
+    linkedin: 'https://www.linkedin.com/in/bruna-l%C3%B6effler-585abb1b0/',
+    foto: 'https://ui-avatars.com/api/?name=Bruna+Loeffler&background=1a1a1a&color=fff&bold=true&size=128',
   },
   {
-    nome: "Pedro Costa",
-    linkedin: "https://linkedin.com/in/pedrocosta",
-    github: "https://github.com/pedrocosta",
-    contribuicoes: "Design UI/UX, responsividade, animações",
-    foto: "https://ui-avatars.com/api/?name=Pedro+Costa&background=0D9488&color=fff"
+    nome: 'Glória Maria Deitos Gomes da Silva',
+    linkedin: 'https://www.linkedin.com/in/gloriadeitos/',
+    foto: 'https://ui-avatars.com/api/?name=Gloria+Deitos&background=1a1a1a&color=fff&bold=true&size=128',
   },
   {
-    nome: "Ana Oliveira",
-    linkedin: "https://linkedin.com/in/anaoliveira",
-    github: "https://github.com/anaoliveira",
-    contribuicoes: "Documentação, deploy, créditos",
-    foto: "https://ui-avatars.com/api/?name=Ana+Oliveira&background=0D9488&color=fff"
-  }
+    nome: 'Paulo Henrique Soares de Oliveira',
+    linkedin: 'https://www.linkedin.com/in/paulo-soares-99633620b/',
+    foto: 'https://ui-avatars.com/api/?name=Paulo+Soares&background=1a1a1a&color=fff&bold=true&size=128',
+  },
 ];
 
 const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
   return (
     <>
-      {/* Overlay escuro (fecha ao clicar fora) */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-black/20 z-20 transition-opacity duration-300 backdrop-blur-sm"
+          className="fixed inset-0 bg-black/20 z-20 backdrop-blur-sm"
           onClick={onClose}
         />
       )}
 
-      {/* Sidebar - Equipe */}
       <div
-        className={`fixed top-0 right-0 h-full bg-white/95 backdrop-blur-xl shadow-2xl z-30 transition-all duration-500 ease-in-out overflow-y-auto w-80 ${isOpen ? 'translate-x-0' : 'translate-x-full'
+        className={`fixed top-0 right-0 h-full z-30 transition-transform duration-500 ease-in-out w-72 flex flex-col bg-white/80 backdrop-blur-2xl border-l border-gray-200/50 shadow-2xl ${isOpen ? 'translate-x-0' : 'translate-x-full'
           }`}
-        style={{ boxShadow: '-10px 0px 40px rgba(0,0,0,0.15)' }}
       >
-        {/* Header da Sidebar com botão de fechar */}
-        <div className="sticky top-0 bg-white/95 backdrop-blur-xl border-b border-gray-100 p-4 flex justify-between items-center">
-          <h2 className="text-lg font-semibold text-gray-900">Equipe</h2>
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200/50">
+          <div>
+            <p className="text-[11px] font-medium text-gray-400 uppercase tracking-widest">Projeto</p>
+            <h2 className="text-[15px] font-semibold text-gray-900 leading-tight">Equipe</h2>
+          </div>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 p-2 hover:bg-gray-100 rounded-lg transition-colors"
+            className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 transition-colors duration-150"
           >
-            <FontAwesomeIcon icon={faXmark} className="text-lg" />
+            <FontAwesomeIcon icon={faXmark} className="text-sm" />
           </button>
         </div>
 
-        <div className="p-4 space-y-3">
-          {alunos.map((aluno, index) => (
-            <div key={index} className="p-3 rounded-lg bg-white border border-gray-100 hover:border-gray-200 transition">
-              <div className="flex gap-2 mb-2">
-                <img
-                  src={aluno.foto}
-                  alt={aluno.nome}
-                  className="w-10 h-10 rounded-full object-cover"
-                />
-                <div className="flex-1">
-                  <p className="font-semibold text-sm text-gray-800">{aluno.nome}</p>
-                  <p className="text-xs text-gray-500 leading-tight mt-0.5">{aluno.contribuicoes}</p>
-                </div>
+        {/* Cards */}
+        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2">
+          {alunos.map((aluno, i) => (
+            <a
+              key={i}
+              href={aluno.linkedin}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 px-3 py-3 rounded-2xl bg-white/60 hover:bg-white border border-gray-100 hover:border-gray-200 transition-all duration-150 group"
+            >
+              <img
+                src={aluno.foto}
+                alt={aluno.nome}
+                className="w-10 h-10 rounded-full object-cover shrink-0"
+              />
+              <div className="flex-1 min-w-0">
+                <p className="text-[13px] font-medium text-gray-900 leading-tight truncate">{aluno.nome}</p>
+                <p className="text-[11px] text-blue-500 mt-0.5 flex items-center gap-1">
+                  <FontAwesomeIcon icon={faLinkedinBrand} className="text-[10px]" />
+                  LinkedIn
+                </p>
               </div>
-              <div className="flex gap-2 mt-2">
-                <a
-                  href={aluno.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 text-center py-1.5 text-xs bg-blue-50 text-blue-600 hover:bg-blue-100 rounded transition font-medium"
-                >
-                  <FontAwesomeIcon icon={faLinkedinBrand} /> LinkedIn
-                </a>
-                <a
-                  href={aluno.github}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 text-center py-1.5 text-xs bg-gray-100 text-gray-700 hover:bg-gray-200 rounded transition font-medium"
-                >
-                  <FontAwesomeIcon icon={faGithubBrand} /> GitHub
-                </a>
-              </div>
-            </div>
+            </a>
           ))}
         </div>
 
         {/* Footer */}
-        <div className="sticky bottom-0 bg-white/95 backdrop-blur-xl border-t border-gray-100 p-4 text-xs text-gray-500 text-center">
-          <p>© {new Date().getFullYear()} UFPR</p>
-          <p className="mt-1">Cadastro Técnico e Multifinalitário</p>
+        <div className="px-5 py-4 border-t border-gray-200/50">
+          <p className="text-[11px] text-gray-400 text-center">© {new Date().getFullYear()} UFPR · Cadastro Técnico Multifinalitário</p>
         </div>
       </div>
     </>

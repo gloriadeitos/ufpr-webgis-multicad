@@ -12,6 +12,13 @@ import {
     faUsers,
     faChevronLeft,
     faChevronRight,
+    faRoad,
+    faRoute,
+    faSatellite,
+    faEye,
+    faEyeSlash,
+    faDownload,
+    faLandmark,
 } from '@fortawesome/free-solid-svg-icons';
 
 export {
@@ -32,4 +39,11 @@ export {
     faUsers,
     faChevronLeft,
     faChevronRight,
+    faRoad,
+    faRoute,
+    faSatellite,
+    faEye,
+    faEyeSlash,
+    faDownload,
+    faLandmark,
 };
