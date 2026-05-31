@@ -216,15 +216,53 @@ const CoordsDisplay = () => {
         let container: HTMLDivElement;
         ctrl.onAdd = () => {
             container = L.DomUtil.create('div', '') as HTMLDivElement;
-            container.style.cssText = 'background:rgba(255,255,255,0.85);backdrop-filter:blur(8px);border:1px solid rgba(0,0,0,0.1);border-radius:8px;padding:3px 8px;font-size:11px;font-family:monospace;color:#374151;box-shadow:0 1px 4px rgba(0,0,0,0.12);pointer-events:none;margin-bottom:4px;';
-            container.innerHTML = '—';
+            container.style.cssText = [
+                'background:rgba(255,255,255,0.82)',
+                'backdrop-filter:blur(20px) saturate(180%)',
+                '-webkit-backdrop-filter:blur(20px) saturate(180%)',
+                'border:1px solid rgba(0,0,0,0.08)',
+                'border-radius:14px',
+                'padding:10px 14px',
+                'box-shadow:0 4px 24px rgba(0,0,0,0.12),0 1px 4px rgba(0,0,0,0.08)',
+                'pointer-events:none',
+                'margin-bottom:6px',
+                'min-width:220px',
+            ].join(';');
+            container.innerHTML = `
+                <div style="font-size:10px;font-weight:600;letter-spacing:0.08em;color:#8e8e93;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif;text-transform:uppercase;margin-bottom:8px">Posição do cursor</div>
+                <div style="display:grid;grid-template-columns:28px 1fr 1fr;row-gap:5px;align-items:baseline">
+                  <span style="font-size:10px;font-weight:600;color:#8e8e93;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif">UTM</span>
+                  <span id="coords-utm-1" style="font-size:12px;font-weight:500;color:#1c1c1e;font-family:'SF Mono','Fira Mono',monospace;letter-spacing:0.02em">—</span>
+                  <span id="coords-utm-2" style="font-size:12px;font-weight:500;color:#1c1c1e;font-family:'SF Mono','Fira Mono',monospace;letter-spacing:0.02em;padding-left:6px">—</span>
+                  <span style="font-size:10px;font-weight:600;color:#8e8e93;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif">Geo</span>
+                  <span id="coords-geo-1" style="font-size:12px;font-weight:500;color:#1c1c1e;font-family:'SF Mono','Fira Mono',monospace;letter-spacing:0.02em">—</span>
+                  <span id="coords-geo-2" style="font-size:12px;font-weight:500;color:#1c1c1e;font-family:'SF Mono','Fira Mono',monospace;letter-spacing:0.02em;padding-left:6px">—</span>
+                </div>`;
             return container;
         };
         ctrl.addTo(map);
         const onMove = (e: L.LeafletMouseEvent) => {
-            container.innerHTML = `${e.latlng.lat.toFixed(6)}°, ${e.latlng.lng.toFixed(6)}°`;
+            const { lat, lng } = e.latlng;
+            const [easting, northing] = proj4('EPSG:4326', 'EPSG:31982', [lng, lat]);
+            const utm1 = container.querySelector('#coords-utm-1') as HTMLElement;
+            const utm2 = container.querySelector('#coords-utm-2') as HTMLElement;
+            const geo1 = container.querySelector('#coords-geo-1') as HTMLElement;
+            const geo2 = container.querySelector('#coords-geo-2') as HTMLElement;
+            if (utm1) utm1.textContent = `E ${easting.toFixed(1)}m`;
+            if (utm2) utm2.textContent = `N ${northing.toFixed(1)}m`;
+            if (geo1) geo1.textContent = `${lat >= 0 ? 'N' : 'S'} ${Math.abs(lat).toFixed(6)}°`;
+            if (geo2) geo2.textContent = `${lng >= 0 ? 'L' : 'O'} ${Math.abs(lng).toFixed(6)}°`;
         };
-        const onOut = () => { container.innerHTML = '—'; };
+        const onOut = () => {
+            const utm1 = container.querySelector('#coords-utm-1') as HTMLElement;
+            const utm2 = container.querySelector('#coords-utm-2') as HTMLElement;
+            const geo1 = container.querySelector('#coords-geo-1') as HTMLElement;
+            const geo2 = container.querySelector('#coords-geo-2') as HTMLElement;
+            if (utm1) utm1.textContent = '—';
+            if (utm2) utm2.textContent = '—';
+            if (geo1) geo1.textContent = '—';
+            if (geo2) geo2.textContent = '—';
+        };
         map.on('mousemove', onMove);
         map.on('mouseout', onOut);
         return () => {
@@ -287,7 +325,7 @@ const Map = ({ baseLayer, layers, layerVisibility }: MapProps) => {
 const ZoomControl = () => {
     const map = useMap();
     useEffect(() => {
-        const ctrl = L.control.zoom({ position: 'topright' });
+        const ctrl = L.control.zoom({ position: 'topleft' });
         ctrl.addTo(map);
         return () => { ctrl.remove(); };
     }, [map]);

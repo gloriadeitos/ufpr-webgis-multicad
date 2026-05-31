@@ -35,13 +35,13 @@ const MapLayerGallery = ({ baseLayer, onBaseLayerChange, isOpen, onToggle }: Map
         <div className="relative" ref={menuRef}>
             <button
                 onClick={onToggle}
-                className={`flex items-center justify-center w-10 h-10 rounded-lg transition-all duration-200 ${isOpen
-                        ? 'bg-blue-100 text-blue-700 border border-blue-300'
-                        : 'bg-gray-100/80 hover:bg-gray-200/80 text-gray-700 border border-gray-200/50'
+                className={`flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-150 ${isOpen
+                    ? 'bg-blue-100 text-blue-700'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-600'
                     }`}
                 title="Galeria de Mapas"
             >
-                <FontAwesomeIcon icon={faMap} className="text-lg" />
+                <FontAwesomeIcon icon={faMap} className="text-sm" />
             </button>
 
             {isOpen && (
@@ -57,8 +57,8 @@ const MapLayerGallery = ({ baseLayer, onBaseLayerChange, isOpen, onToggle }: Map
                                     onClick={() => onBaseLayerChange(map.id)}
                                 >
                                     <div className={`relative rounded-xl overflow-hidden w-32 h-24 ${isSelected
-                                            ? 'ring-[3px] ring-blue-500 shadow-lg'
-                                            : 'ring-1 ring-gray-200 hover:ring-gray-300'
+                                        ? 'ring-[3px] ring-blue-500 shadow-lg'
+                                        : 'ring-1 ring-gray-200 hover:ring-gray-300'
                                         }`}>
                                         <img
                                             src={map.thumbnail}
