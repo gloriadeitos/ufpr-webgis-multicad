@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MapContainer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import proj4 from 'proj4';
@@ -304,6 +304,8 @@ const NorthArrow = () => {
 
 const Map = ({ baseLayer, layers, layerVisibility }: MapProps) => {
     const attribution = BASE_LAYER_CONFIGS[baseLayer]?.attribution ?? '';
+    const [rasterLoading, setRasterLoading] = useState<string | null>(null);
+    const isError = rasterLoading?.startsWith('❌');
     return (
         <div className="relative h-full w-full">
             <MapContainer
@@ -317,7 +319,7 @@ const Map = ({ baseLayer, layers, layerVisibility }: MapProps) => {
                 <BaseLayerController baseLayer={baseLayer} />
                 {layers.map(layer => (
                     layer.type === 'raster'
-                        ? <GeoTIFFLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} />
+                        ? <GeoTIFFLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} onLoadingChange={setRasterLoading} />
                         : <GeoJSONLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} />
                 ))}
                 <ScaleControl />
@@ -326,6 +328,27 @@ const Map = ({ baseLayer, layers, layerVisibility }: MapProps) => {
                 <ZoomControl />
                 <NorthArrow />
             </MapContainer>
+            {rasterLoading && (
+                <div
+                    onClick={isError ? () => setRasterLoading(null) : undefined}
+                    style={{
+                        position: 'absolute', top: '50%', left: '50%',
+                        transform: 'translate(-50%, -50%)',
+                        zIndex: 1000,
+                        pointerEvents: isError ? 'auto' : 'none',
+                        cursor: isError ? 'pointer' : 'default',
+                        background: isError ? 'rgba(180,0,0,0.82)' : 'rgba(0,0,0,0.70)',
+                        backdropFilter: 'blur(8px)',
+                        color: '#fff', borderRadius: '14px',
+                        padding: '14px 24px', fontSize: '13px',
+                        fontFamily: 'system-ui, sans-serif',
+                        boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
+                        maxWidth: '320px', textAlign: 'center', lineHeight: '1.5',
+                    }}>
+                    {rasterLoading}
+                    {isError && <div style={{ fontSize: '11px', marginTop: '6px', opacity: 0.8 }}>Clique para fechar</div>}
+                </div>
+            )}
             <MapLegend layers={layers} layerVisibility={layerVisibility} />
             {/* Atribuição manual — muda com o basemap */}
             <div
@@ -342,7 +365,13 @@ const Map = ({ baseLayer, layers, layerVisibility }: MapProps) => {
 };
 
 // ─── Camada raster GeoTIFF carregada de URL externa ─────────────────────────
-const GeoTIFFLayer = ({ layer, visible }: { layer: LayerConfig; visible: boolean }) => {
+const GeoTIFFLayer = ({
+    layer, visible, onLoadingChange,
+}: {
+    layer: LayerConfig;
+    visible: boolean;
+    onLoadingChange?: (msg: string | null) => void;
+}) => {
     const map = useMap();
     const leafletLayerRef = useRef<any>(null);
     const visibleRef = useRef(visible);
@@ -352,39 +381,74 @@ const GeoTIFFLayer = ({ layer, visible }: { layer: LayerConfig; visible: boolean
     }, [visible]);
 
     useEffect(() => {
-        if (!layer.url) return;
+        if (!layer.url && !layer.file) return;
         let cancelled = false;
 
         const load = async () => {
             try {
+                onLoadingChange?.('⏳ Baixando ortofoto… 0%');
                 const [parseGeoraster, { default: GeoRasterLayer }] = await Promise.all([
                     import('georaster').then(m => m.default ?? m),
                     import('georaster-layer-for-leaflet'),
                 ]);
-                const response = await fetch(layer.url!);
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                const buffer = await response.arrayBuffer();
+                const src = (layer.file
+                    ? `${import.meta.env.BASE_URL}Produtos/${encodeURIComponent(layer.file)}`
+                    : null) ?? layer.url!;
+                // tenta local; se falhar usa URL externa
+                let response = await fetch(src);
+                if (!response.ok && layer.url && src !== layer.url) {
+                    response = await fetch(layer.url);
+                }
+                if (!response.ok) throw new Error(`HTTP ${response.status} — verifique se o arquivo é público`);
                 if (cancelled) return;
-                const georaster = await parseGeoraster(buffer);
+
+                // download com progresso
+                const contentLength = Number(response.headers.get('content-length') ?? 0);
+                const reader = response.body!.getReader();
+                const chunks: Uint8Array[] = [];
+                let received = 0;
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    if (cancelled) return;
+                    chunks.push(value);
+                    received += value.length;
+                    if (contentLength > 0) {
+                        const pct = Math.round((received / contentLength) * 100);
+                        onLoadingChange?.(`⏳ Baixando ortofoto… ${pct}%`);
+                    }
+                }
+                const buffer = new Uint8Array(received);
+                let offset = 0;
+                for (const chunk of chunks) { buffer.set(chunk, offset); offset += chunk.length; }
+
+                if (cancelled) return;
+                onLoadingChange?.('⏳ Processando ortofoto…');
+                const georaster = await parseGeoraster(buffer.buffer);
                 if (cancelled) return;
                 const rasterLayer = new GeoRasterLayer({
                     georaster,
+                    proj4,
                     opacity: layer.opacity ?? 0.8,
                     resolution: 256,
                 });
                 leafletLayerRef.current = rasterLayer;
                 if (visibleRef.current) rasterLayer.addTo(map);
+                onLoadingChange?.(null);
             } catch (e) {
-                console.warn(`[GeoTIFFLayer] Erro ao carregar ${layer.id}:`, e);
+                const msg = e instanceof Error ? e.message : String(e);
+                console.error(`[GeoTIFFLayer] Erro:`, e);
+                onLoadingChange?.(`❌ Erro ao carregar ortofoto:\n${msg}`);
             }
         };
 
         load();
         return () => {
             cancelled = true;
+            onLoadingChange?.(null);
             if (leafletLayerRef.current) map.removeLayer(leafletLayerRef.current);
         };
-    }, [layer.url, layer.opacity, layer.id, map]);
+    }, [layer.url, layer.file, layer.opacity, layer.id, map, onLoadingChange]);
 
     useEffect(() => {
         if (!leafletLayerRef.current) return;
