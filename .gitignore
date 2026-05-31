@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# Large raster/GIS files
+*.tif
+*.tiff
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

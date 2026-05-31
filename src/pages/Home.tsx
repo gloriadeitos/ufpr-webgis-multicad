@@ -15,21 +15,37 @@ import {
 } from '../utils/Icons';
 
 const LAYERS: LayerDockItem[] = [
-  { id: 'trecho_logradouro', label: 'Trecho Logradouro', file: 'trecho_logradouro.geojson', color: '#F59E0B', icon: faRoute },
-  { id: 'logradouro', label: 'Logradouro', file: 'logradouro.geojson', color: '#EF4444', icon: faRoad },
-  { id: 'lote_cadastral', label: 'Lote Cadastral', file: 'lote_cadastral.geojson', color: '#8B5CF6', icon: faDrawPolygon },
-  { id: 'edificacao', label: 'Edificação', file: 'edificacao.geojson', color: '#3B82F6', icon: faBuilding },
-  { id: 'piscina', label: 'Piscina', file: 'piscina.geojson', color: '#06B6D4', icon: faWater },
-  { id: 'area_verde', label: 'Área Verde', file: 'area_verde.geojson', color: '#10B981', icon: faTree },
-  { id: 'ortoimagem', label: 'Ortoimagem', file: 'ortoimagem.geojson', color: '#F97316', icon: faPanorama },
+  // Novos arquivos (ativos)
+  { id: 'lotes', label: 'Lotes', file: 'lotes.geojson', color: '#8B5CF6', geometryType: 'polygon', icon: faDrawPolygon },
+  { id: 'edificacao', label: 'Edificação', file: 'edificacao.geojson', color: '#3B82F6', geometryType: 'polygon', icon: faBuilding },
+  { id: 'eixo_rua', label: 'Eixo de Rua', file: 'eixo da rua.geojson', color: '#F59E0B', geometryType: 'line', icon: faRoad },
+  // Camadas antigas (desativadas por padrão)
+  { id: 'trecho_logradouro', label: 'Trecho Logradouro', file: 'trecho_logradouro.geojson', color: '#F59E0B', geometryType: 'line', icon: faRoute },
+  { id: 'logradouro', label: 'Logradouro', file: 'logradouro.geojson', color: '#EF4444', geometryType: 'line', icon: faRoad },
+  { id: 'lote_cadastral', label: 'Lote Cadastral', file: 'lote_cadastral.geojson', color: '#8B5CF6', geometryType: 'polygon', icon: faDrawPolygon },
+  { id: 'piscina', label: 'Piscina', file: 'piscina.geojson', color: '#06B6D4', geometryType: 'polygon', icon: faWater },
+  { id: 'area_verde', label: 'Área Verde', file: 'area_verde.geojson', color: '#10B981', geometryType: 'polygon', icon: faTree },
+  { id: 'ortoimagem', label: 'Ortoimagem', file: 'ortoimagem.geojson', color: '#F97316', geometryType: 'polygon', icon: faPanorama },
+  {
+    id: 'ortofoto',
+    label: 'Ortofoto',
+    file: '',
+    type: 'raster' as const,
+    url: 'https://drive.usercontent.google.com/download?id=1CO6xWf9p-_AgNvGrFkJ3qB6k3tsQev_X&export=download&authuser=0&confirm=t',
+    opacity: 0.85,
+    color: '#F97316',
+    icon: faPanorama,
+  },
 ];
+
+const DEFAULT_VISIBLE = new Set(['lotes', 'edificacao', 'eixo_rua']);
 
 const Home = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mapGalleryOpen, setMapGalleryOpen] = useState(false);
-  const [baseLayer, setBaseLayer] = useState('osm');
+  const [baseLayer, setBaseLayer] = useState('dark');
   const [layerVisibility, setLayerVisibility] = useState<Record<string, boolean>>(
-    Object.fromEntries(LAYERS.map(l => [l.id, true]))
+    Object.fromEntries(LAYERS.map(l => [l.id, DEFAULT_VISIBLE.has(l.id)]))
   );
 
   const handleToggleLayer = (id: string) => {
@@ -40,7 +56,7 @@ const Home = () => {
     const layer = LAYERS.find(l => l.id === id);
     if (!layer) return;
     const link = document.createElement('a');
-    link.href = `/Produtos/${layer.file}`;
+    link.href = `${import.meta.env.BASE_URL}Produtos/${layer.file}`;
     link.download = layer.file;
     document.body.appendChild(link);
     link.click();

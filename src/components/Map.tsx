@@ -3,6 +3,7 @@ import { MapContainer, useMap } from 'react-leaflet';
 import L, { Layer } from 'leaflet';
 import proj4 from 'proj4';
 import '@geoman-io/leaflet-geoman-free';
+import MapLegend from './MapLegend';
 import 'leaflet/dist/leaflet.css';
 
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -44,72 +45,52 @@ export interface LayerConfig {
     label: string;
     file: string;
     color: string;
+    geometryType?: 'polygon' | 'line' | 'point';
+    type?: 'geojson' | 'raster';
+    url?: string;
+    opacity?: number;
 }
+
+// Detecta se o GeoJSON precisa ser reprojetado de EPSG:31982 → WGS84
+const detectNeedsReproject = (geojson: any): boolean => {
+    const name: string = geojson?.crs?.properties?.name ?? '';
+    if (name.includes('CRS84') || name.includes('4326')) return false;
+    if (name.includes('31982')) return true;
+    return false; // assume WGS84
+};
+
+const BASE_LAYER_CONFIGS: Record<string, { url: string; attribution: string; minZoom: number; maxZoom: number }> = {
+    osm: { url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '© OpenStreetMap contributors', minZoom: 1, maxZoom: 19 },
+    satellite: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attribution: '© Esri, Maxar, Earthstar Geographics', minZoom: 0, maxZoom: 19 },
+    topo: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', attribution: '© Esri, USGS, NOAA', minZoom: 1, maxZoom: 19 },
+    streets: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', attribution: '© Esri, HERE, Garmin, FAO, NOAA, USGS', minZoom: 1, maxZoom: 19 },
+    dark: { url: 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', attribution: '© CartoDB © OpenStreetMap contributors', minZoom: 0, maxZoom: 19 },
+    light: { url: 'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png', attribution: '© CartoDB © OpenStreetMap contributors', minZoom: 0, maxZoom: 19 },
+    terrain: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/tile/{z}/{y}/{x}', attribution: '© Esri, USGS, NOAA', minZoom: 3, maxZoom: 19 },
+    natgeo: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}', attribution: '© National Geographic, Esri', minZoom: 3, maxZoom: 19 },
+};
 
 // Controller para trocar mapa base
 const BaseLayerController = ({ baseLayer }: { baseLayer: string }) => {
     const map = useMap();
+    const tileLayerRef = useRef<L.TileLayer | null>(null);
 
     useEffect(() => {
-        map.eachLayer((layer: Layer) => {
-            if (layer instanceof L.TileLayer) map.removeLayer(layer);
-        });
+        // Remove apenas a camada que controlamos (sem iterar durante remoção)
+        if (tileLayerRef.current) {
+            map.removeLayer(tileLayerRef.current);
+            tileLayerRef.current = null;
+        }
 
-        const zoomLimits: Record<string, { minZoom: number; maxZoom: number }> = {
-            osm: { minZoom: 1, maxZoom: 19 },
-            satellite: { minZoom: 0, maxZoom: 19 },
-            topo: { minZoom: 1, maxZoom: 19 },
-            streets: { minZoom: 1, maxZoom: 19 },
-            dark: { minZoom: 0, maxZoom: 19 },
-            light: { minZoom: 0, maxZoom: 19 },
-            terrain: { minZoom: 3, maxZoom: 19 },
-            natgeo: { minZoom: 3, maxZoom: 19 },
-        };
-
-        const configs: Record<string, { url: string; attribution: string }> = {
-            osm: {
-                url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-                attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-            },
-            satellite: {
-                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-                attribution: '© Esri, Maxar, Earthstar Geographics',
-            },
-            topo: {
-                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
-                attribution: '© Esri, USGS, NOAA',
-            },
-            streets: {
-                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-                attribution: '© Esri, HERE, Garmin, FAO, NOAA, USGS',
-            },
-            dark: {
-                url: 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
-                attribution: '© <a href="https://carto.com/">CartoDB</a> © OpenStreetMap contributors',
-            },
-            light: {
-                url: 'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
-                attribution: '© <a href="https://carto.com/">CartoDB</a> © OpenStreetMap contributors',
-            },
-            terrain: {
-                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/tile/{z}/{y}/{x}',
-                attribution: '© Esri, USGS, NOAA',
-            },
-            natgeo: {
-                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}',
-                attribution: '© National Geographic, Esri, DeLorme, NAVTEQ, UNEP-WCMC, USGS, NASA, ESA, METI, NRCAN, GEBCO, NOAA, iPC',
-            },
-        };
-
-        const cfg = configs[baseLayer];
+        const cfg = BASE_LAYER_CONFIGS[baseLayer];
         if (cfg) {
-            const limits = zoomLimits[baseLayer] ?? { minZoom: 0, maxZoom: 19 };
-            map.setMinZoom(limits.minZoom);
-            map.setMaxZoom(limits.maxZoom);
-            L.tileLayer(cfg.url, { attribution: cfg.attribution, ...limits }).addTo(map);
+            map.setMinZoom(cfg.minZoom);
+            map.setMaxZoom(cfg.maxZoom);
+            // sem attribution: gerenciado manualmente via div externo
+            tileLayerRef.current = L.tileLayer(cfg.url, { minZoom: cfg.minZoom, maxZoom: cfg.maxZoom }).addTo(map);
             const z = map.getZoom();
-            if (z < limits.minZoom) map.setZoom(limits.minZoom);
-            else if (z > limits.maxZoom) map.setZoom(limits.maxZoom);
+            if (z < cfg.minZoom) map.setZoom(cfg.minZoom);
+            else if (z > cfg.maxZoom) map.setZoom(cfg.maxZoom);
         }
     }, [baseLayer, map]);
 
@@ -130,20 +111,46 @@ const GeoJSONLayer = ({ layer, visible }: { layer: LayerConfig; visible: boolean
     useEffect(() => {
         let cancelled = false;
 
-        fetch(`/Produtos/${layer.file}`)
+        fetch(`${import.meta.env.BASE_URL}Produtos/${encodeURIComponent(layer.file)}`)
             .then(r => { if (!r.ok) throw new Error('not found'); return r.json(); })
             .then(data => {
                 if (cancelled) return;
-                const reprojected = reprojectGeoJSON(data);
+                const reprojected = detectNeedsReproject(data) ? reprojectGeoJSON(data) : data;
                 const geoLayer = L.geoJSON(reprojected, {
                     style: { color: layer.color, weight: 2, fillOpacity: 0.3, fillColor: layer.color },
                     onEachFeature: (feature, l) => {
-                        if (feature.properties && Object.keys(feature.properties).length > 0) {
-                            const html = Object.entries(feature.properties)
-                                .map(([k, v]) => `<b>${k}</b>: ${v}`)
-                                .join('<br>');
-                            l.bindPopup(`<div class="text-sm">${html}</div>`);
-                        }
+                        if (!feature.properties) return;
+                        const entries = Object.entries(feature.properties).filter(
+                            ([, v]) => v !== null && v !== undefined && v !== '' && String(v).toLowerCase() !== 'null'
+                        );
+                        if (entries.length === 0) return;
+                        // Mapa de sufixo de unidade por nome de campo (case-insensitive)
+                        const UNITS: Record<string, string> = {
+                            area: ' m²',
+                            comprimento: ' m',
+                            length: ' m',
+                            perimetro: ' m',
+                            perimeter: ' m',
+                            extensao: ' m',
+                            altura: ' m',
+                            height: ' m',
+                            largura: ' m',
+                            width: ' m',
+                        };
+                        const getUnit = (key: string) => UNITS[key.toLowerCase()] ?? '';
+                        const rows = entries.map(([k, v]) =>
+                            `<tr>
+                                <td style="padding:4px 10px 4px 0;color:#6b7280;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;vertical-align:top">${k}</td>
+                                <td style="padding:4px 0;color:#111827;font-size:12px;line-height:1.4">${v}${getUnit(k)}</td>
+                            </tr>`
+                        ).join('');
+                        const html =
+                            `<div style="min-width:180px;max-width:280px;font-family:system-ui,-apple-system,sans-serif">
+                                <div style="height:4px;border-radius:2px 2px 0 0;margin:-8px -14px 10px;background:${layer.color}"></div>
+                                <div style="font-size:13px;font-weight:700;color:#111827;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #f0f0f0">${layer.label}</div>
+                                <table style="border-collapse:collapse;width:100%">${rows}</table>
+                            </div>`;
+                        l.bindPopup(html, { maxWidth: 300 });
                     },
                 });
                 leafletLayer.current = geoLayer;
@@ -278,7 +285,7 @@ const CoordsDisplay = () => {
 const NorthArrow = () => {
     const map = useMap();
     useEffect(() => {
-        const ctrl = new L.Control({ position: 'topright' });
+        const ctrl = new L.Control({ position: 'topleft' });
         ctrl.onAdd = () => {
             const div = L.DomUtil.create('div', '') as HTMLDivElement;
             div.style.cssText = 'background:rgba(255,255,255,0.85);backdrop-filter:blur(8px);border:1px solid rgba(0,0,0,0.1);border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.15);pointer-events:none;';
@@ -296,29 +303,96 @@ const NorthArrow = () => {
 };
 
 const Map = ({ baseLayer, layers, layerVisibility }: MapProps) => {
+    const attribution = BASE_LAYER_CONFIGS[baseLayer]?.attribution ?? '';
     return (
-        <MapContainer
-            center={[-25.4284, -49.2733]}
-            zoom={13}
-            style={{ height: '100%', width: '100%' }}
-            className="z-0"
-            zoomControl={false}
-        >
-            <BaseLayerController baseLayer={baseLayer} />
-            {layers.map(layer => (
-                <GeoJSONLayer
-                    key={layer.id}
-                    layer={layer}
-                    visible={layerVisibility[layer.id] ?? true}
-                />
-            ))}
-            <ScaleControl />
-            <GeomanControls />
-            <CoordsDisplay />
-            <NorthArrow />
-            <ZoomControl />
-        </MapContainer>
+        <div className="relative h-full w-full">
+            <MapContainer
+                center={[-25.456668, -49.227255]}
+                zoom={19}
+                style={{ height: '100%', width: '100%' }}
+                className="z-0"
+                zoomControl={false}
+                attributionControl={false}
+            >
+                <BaseLayerController baseLayer={baseLayer} />
+                {layers.map(layer => (
+                    layer.type === 'raster'
+                        ? <GeoTIFFLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} />
+                        : <GeoJSONLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} />
+                ))}
+                <ScaleControl />
+                <GeomanControls />
+                <CoordsDisplay />
+                <ZoomControl />
+                <NorthArrow />
+            </MapContainer>
+            <MapLegend layers={layers} layerVisibility={layerVisibility} />
+            {/* Atribuição manual — muda com o basemap */}
+            <div
+                style={{
+                    position: 'absolute', bottom: 0, right: 0, zIndex: 1000,
+                    background: 'rgba(255,255,255,0.75)', backdropFilter: 'blur(4px)',
+                    fontSize: '11px', color: '#444', padding: '2px 6px',
+                    borderTopLeftRadius: '4px', pointerEvents: 'none',
+                }}
+                dangerouslySetInnerHTML={{ __html: attribution }}
+            />
+        </div>
     );
+};
+
+// ─── Camada raster GeoTIFF carregada de URL externa ─────────────────────────
+const GeoTIFFLayer = ({ layer, visible }: { layer: LayerConfig; visible: boolean }) => {
+    const map = useMap();
+    const leafletLayerRef = useRef<any>(null);
+    const visibleRef = useRef(visible);
+
+    useEffect(() => {
+        visibleRef.current = visible;
+    }, [visible]);
+
+    useEffect(() => {
+        if (!layer.url) return;
+        let cancelled = false;
+
+        const load = async () => {
+            try {
+                const [parseGeoraster, { default: GeoRasterLayer }] = await Promise.all([
+                    import('georaster').then(m => m.default ?? m),
+                    import('georaster-layer-for-leaflet'),
+                ]);
+                const response = await fetch(layer.url!);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const buffer = await response.arrayBuffer();
+                if (cancelled) return;
+                const georaster = await parseGeoraster(buffer);
+                if (cancelled) return;
+                const rasterLayer = new GeoRasterLayer({
+                    georaster,
+                    opacity: layer.opacity ?? 0.8,
+                    resolution: 256,
+                });
+                leafletLayerRef.current = rasterLayer;
+                if (visibleRef.current) rasterLayer.addTo(map);
+            } catch (e) {
+                console.warn(`[GeoTIFFLayer] Erro ao carregar ${layer.id}:`, e);
+            }
+        };
+
+        load();
+        return () => {
+            cancelled = true;
+            if (leafletLayerRef.current) map.removeLayer(leafletLayerRef.current);
+        };
+    }, [layer.url, layer.opacity, layer.id, map]);
+
+    useEffect(() => {
+        if (!leafletLayerRef.current) return;
+        if (visible) leafletLayerRef.current.addTo(map);
+        else map.removeLayer(leafletLayerRef.current);
+    }, [visible, map]);
+
+    return null;
 };
 
 // zoom control posicionado top-right fora do stack padrão
