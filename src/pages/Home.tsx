@@ -30,13 +30,11 @@ const LAYERS: LayerDockItem[] = [
     id: 'ortofoto',
     label: 'Ortofoto',
     file: '',
-    type: 'raster' as const,
-    // Dev: proxy local (evita CORS do GitHub Releases)
-    // Prod: corsproxy.io para seguir redirect com CORS
-    url: import.meta.env.DEV
-      ? '/ortofoto-proxy'
-      : 'https://corsproxy.io/?url=' + encodeURIComponent('https://github.com/gloriadeitos/ufpr-webgis-multicad/releases/download/ortofoto/ORTOFOTO.tif'),
+    type: 'tiles' as const,
+    tileUrl: `${import.meta.env.BASE_URL}Produtos/Ortofoto/{z}/{x}/{y}.png`,
     opacity: 0.85,
+    minZoom: 16,
+    maxZoom: 21,
     color: '#F97316',
     icon: faPanorama,
   },

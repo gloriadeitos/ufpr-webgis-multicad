@@ -46,9 +46,12 @@ export interface LayerConfig {
     file: string;
     color: string;
     geometryType?: 'polygon' | 'line' | 'point';
-    type?: 'geojson' | 'raster';
+    type?: 'geojson' | 'raster' | 'tiles';
     url?: string;
     opacity?: number;
+    tileUrl?: string;
+    minZoom?: number;
+    maxZoom?: number;
 }
 
 // Detecta se o GeoJSON precisa ser reprojetado de EPSG:31982 → WGS84
@@ -318,9 +321,11 @@ const Map = ({ baseLayer, layers, layerVisibility }: MapProps) => {
             >
                 <BaseLayerController baseLayer={baseLayer} />
                 {layers.map(layer => (
-                    layer.type === 'raster'
-                        ? <GeoTIFFLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} onLoadingChange={setRasterLoading} />
-                        : <GeoJSONLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} />
+                    layer.type === 'tiles'
+                        ? <TileLayerComp key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} />
+                        : layer.type === 'raster'
+                            ? <GeoTIFFLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} onLoadingChange={setRasterLoading} />
+                            : <GeoJSONLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} />
                 ))}
                 <ScaleControl />
                 <GeomanControls />
@@ -362,6 +367,33 @@ const Map = ({ baseLayer, layers, layerVisibility }: MapProps) => {
             />
         </div>
     );
+};
+
+// ─── Camada de tiles XYZ locais ──────────────────────────────────
+const TileLayerComp = ({ layer, visible }: { layer: LayerConfig; visible: boolean }) => {
+    const map = useMap();
+    const tileLayerRef = useRef<L.TileLayer | null>(null);
+
+    useEffect(() => {
+        if (!layer.tileUrl) return;
+        const tl = L.tileLayer(layer.tileUrl, {
+            opacity: layer.opacity ?? 0.85,
+            minZoom: layer.minZoom ?? 16,
+            maxZoom: layer.maxZoom ?? 21,
+            tileSize: 256,
+        });
+        tileLayerRef.current = tl;
+        if (visible) tl.addTo(map);
+        return () => { tl.remove(); };
+    }, [layer.tileUrl, layer.opacity, layer.minZoom, layer.maxZoom, map]);
+
+    useEffect(() => {
+        if (!tileLayerRef.current) return;
+        if (visible) tileLayerRef.current.addTo(map);
+        else tileLayerRef.current.remove();
+    }, [visible, map]);
+
+    return null;
 };
 
 // ─── Camada raster GeoTIFF carregada de URL externa ─────────────────────────
