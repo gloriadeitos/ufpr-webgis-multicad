@@ -4,6 +4,8 @@ import L from 'leaflet';
 import proj4 from 'proj4';
 import '@geoman-io/leaflet-geoman-free';
 import MapPanel from './MapPanel';
+import MapPanelSheet from './MapPanelSheet';
+import { useBreakpoint } from '../hooks/useBreakpoint';
 import 'leaflet/dist/leaflet.css';
 
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -184,6 +186,7 @@ interface MapProps {
     legendVisible?: boolean;
     downloadVisible?: boolean;
     attrVisible?: boolean;
+    sidebarOpen?: boolean;
 }
 
 // ─── Scale bar ────────────────────────────────────────────────────────────────
@@ -242,10 +245,11 @@ const CoordsListener = ({ onMove, onOut }: {
 };
 
 /** Painel visual de coordenadas — fora do MapContainer, com collapse para direita */
-const CoordsPanel = ({ coords, collapsed, onToggle }: {
+const CoordsPanel = ({ coords, collapsed, onToggle, hidden }: {
     coords: { lat: number; lng: number } | null;
     collapsed: boolean;
     onToggle: () => void;
+    hidden?: boolean;
 }) => {
     const utm = coords ? proj4('EPSG:4326', 'EPSG:31982', [coords.lng, coords.lat]) : null;
     const easting = utm ? `E ${utm[0].toFixed(1)}m` : '—';
@@ -256,7 +260,7 @@ const CoordsPanel = ({ coords, collapsed, onToggle }: {
     return (
         <div style={{
             position: 'absolute', bottom: '36px', right: '0', zIndex: 1000,
-            display: 'flex', alignItems: 'stretch',
+            display: hidden ? 'none' : 'flex', alignItems: 'stretch',
             transform: collapsed ? 'translateX(calc(100% - 26px))' : 'translateX(0)',
             transition: 'transform 0.25s ease',
             pointerEvents: 'auto',
@@ -329,7 +333,7 @@ const NorthArrow = () => {
     return null;
 };
 
-const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false, attrVisible = false }: MapProps) => {
+const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false, attrVisible = false, sidebarOpen = false }: MapProps) => {
     const attribution = BASE_LAYER_CONFIGS[baseLayer]?.attribution ?? '';
     const [rasterLoading, setRasterLoading] = useState<string | null>(null);
     const isError = rasterLoading?.startsWith('❌');
@@ -337,11 +341,17 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
     const [coordsCollapsed, setCoordsCollapsed] = useState(false);
     const handleCoordsMove = useCallback((lat: number, lng: number) => setCursorCoords({ lat, lng }), []);
     const handleCoordsOut = useCallback(() => setCursorCoords(null), []);
+    const { isMobile } = useBreakpoint();
+
+    // Colapsa painel de coordenadas quando o sidebar abre
+    useEffect(() => {
+        if (sidebarOpen) setCoordsCollapsed(true);
+    }, [sidebarOpen]);
     return (
         <div className="relative h-full w-full">
             <MapContainer
                 center={[-25.456668, -49.227255]}
-                zoom={19}
+                zoom={isMobile ? 18 : 19}
                 maxZoom={23}
                 style={{ height: '100%', width: '100%' }}
                 className="z-0"
@@ -358,11 +368,11 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
                 ))}
                 <ScaleControl />
                 <GeomanControls />
-                <CoordsListener onMove={handleCoordsMove} onOut={handleCoordsOut} />
+                {!isMobile && <CoordsListener onMove={handleCoordsMove} onOut={handleCoordsOut} />}
                 <ZoomControl />
                 <NorthArrow />
             </MapContainer>
-            <CoordsPanel coords={cursorCoords} collapsed={coordsCollapsed} onToggle={() => setCoordsCollapsed(c => !c)} />
+            {!isMobile && <CoordsPanel coords={cursorCoords} collapsed={coordsCollapsed} onToggle={() => setCoordsCollapsed(c => !c)} hidden={sidebarOpen} />}
             {rasterLoading && (
                 <div
                     onClick={isError ? () => setRasterLoading(null) : undefined}
@@ -384,13 +394,20 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
                     {isError && <div style={{ fontSize: '11px', marginTop: '6px', opacity: 0.8 }}>Clique para fechar</div>}
                 </div>
             )}
-            {(legendVisible || downloadVisible || attrVisible) && <MapPanel layers={layers} layerVisibility={layerVisibility} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} />}
+            {isMobile
+                ? <MapPanelSheet layers={layers} layerVisibility={layerVisibility} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} />
+                : (legendVisible || downloadVisible || attrVisible) && <MapPanel layers={layers} layerVisibility={layerVisibility} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} />
+            }
             {/* Atribuição manual — muda com o basemap */}
             <div
                 style={{
                     position: 'absolute', bottom: 0, right: 0, zIndex: 1000,
-                    background: 'rgba(255,255,255,0.75)', backdropFilter: 'blur(4px)',
-                    fontSize: '11px', color: '#444', padding: '2px 6px',
+                    display: sidebarOpen ? 'none' : undefined,
+                    background: isMobile ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.75)',
+                    backdropFilter: 'blur(4px)',
+                    fontSize: isMobile ? '9px' : '11px',
+                    color: isMobile ? '#aaa' : '#444',
+                    padding: isMobile ? '1px 4px' : '2px 6px',
                     borderTopLeftRadius: '4px', pointerEvents: 'none',
                 }}
                 dangerouslySetInnerHTML={{ __html: attribution }}

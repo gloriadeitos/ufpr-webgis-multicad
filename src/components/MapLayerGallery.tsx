@@ -22,7 +22,7 @@ const MapLayerGallery = ({ baseLayer, onBaseLayerChange, isOpen, onToggle }: Map
         <div className="relative">
             <button
                 onClick={onToggle}
-                className={`flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-150 ${isOpen
+                className={`flex items-center justify-center w-11 h-11 sm:w-9 sm:h-9 rounded-xl transition-all duration-150 ${isOpen
                     ? 'bg-blue-100 text-blue-700'
                     : 'bg-gray-100 hover:bg-gray-200 text-gray-600'
                     }`}
@@ -32,8 +32,8 @@ const MapLayerGallery = ({ baseLayer, onBaseLayerChange, isOpen, onToggle }: Map
             </button>
 
             {isOpen && (
-                <div className="fixed top-[66px] left-1/2 -translate-x-1/2 rounded-xl z-40" style={{ background: 'rgba(255,255,255,0.82)', backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)', border: '1px solid rgba(0,0,0,0.08)', boxShadow: '0 4px 24px rgba(0,0,0,0.12),0 1px 4px rgba(0,0,0,0.08)' }}>
-                    <div className="flex gap-2.5 px-3.5 py-3.5">
+                <div className="fixed top-[66px] left-1/2 -translate-x-1/2 rounded-xl z-40" style={{ background: 'rgba(255,255,255,0.82)', backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)', border: '1px solid rgba(0,0,0,0.08)', boxShadow: '0 4px 24px rgba(0,0,0,0.12),0 1px 4px rgba(0,0,0,0.08)', maxWidth: 'calc(100vw - 16px)' }}>
+                    <div className="flex gap-2.5 px-3.5 py-3.5 overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
                         {maps.map(map => {
                             const isSelected = baseLayer === map.id;
                             return (

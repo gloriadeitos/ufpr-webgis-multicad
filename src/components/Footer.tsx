@@ -14,11 +14,12 @@ interface FooterProps {
   baseLayer?: string;
   tableOffset?: number;
   tableResizing?: boolean;
+  hidden?: boolean;
 }
 
 const DARK_BASEMAPS = new Set(['satellite', 'dark']);
 
-const Footer = ({ layers, layerVisibility, onToggleLayer, baseLayer = 'osm', tableOffset = 0, tableResizing = false }: FooterProps) => {
+const Footer = ({ layers, layerVisibility, onToggleLayer, baseLayer = 'osm', tableOffset = 0, tableResizing = false, hidden = false }: FooterProps) => {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [barHovered, setBarHovered] = useState(false);
   const hoveredLayer = layers.find(l => l.id === hoveredId);
@@ -26,8 +27,8 @@ const Footer = ({ layers, layerVisibility, onToggleLayer, baseLayer = 'osm', tab
 
   return (
     <footer
-      className="fixed left-1/2 -translate-x-1/2 z-30 pointer-events-none"
-      style={{ bottom: tableOffset + 32, transition: tableResizing ? 'none' : 'bottom 0.3s cubic-bezier(0.4,0,0.2,1)' }}
+      className={`fixed left-1/2 -translate-x-1/2 z-30 pointer-events-none transition-all duration-300 ease-in-out ${hidden ? 'opacity-0 translate-y-10 pointer-events-none' : 'opacity-100 translate-y-0'}`}
+      style={{ bottom: `calc(${tableOffset + 32}px + env(safe-area-inset-bottom, 0px))`, transition: tableResizing ? 'none' : undefined }}
     >
       <div className="flex flex-col items-center gap-1.5">
         <div
@@ -47,36 +48,38 @@ const Footer = ({ layers, layerVisibility, onToggleLayer, baseLayer = 'osm', tab
             </p>
           </div>
 
-          {/* Círculos */}
-          <div className="flex items-end gap-6">
-            {layers.map(layer => {
-              const visible = layerVisibility[layer.id] ?? true;
-              return (
-                <div
-                  key={layer.id}
-                  className="flex flex-col items-center group"
-                  onMouseEnter={() => setHoveredId(layer.id)}
-                  onMouseLeave={() => setHoveredId(null)}
-                >
-                  {/* Círculo */}
+          {/* Círculos — scrollable horizontally on small screens */}
+          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: 'calc(100vw - 48px)' }} className="scrollbar-thin">
+            <div className="flex items-end gap-3 sm:gap-5 px-0.5">
+              {layers.map(layer => {
+                const visible = layerVisibility[layer.id] ?? true;
+                return (
                   <div
-                    onClick={() => onToggleLayer(layer.id)}
-                    className={`rounded-full flex items-center justify-center shadow-md transition-all duration-300 ease-out cursor-pointer group-hover:scale-110 group-hover:-translate-y-0.5 ${visible ? 'w-11 h-11' : 'w-7 h-7 opacity-40'
-                      }`}
-                    style={{
-                      backgroundColor: visible ? layer.color : '#9ca3af',
-                      boxShadow: visible ? `0 3px 12px ${layer.color}77` : 'none',
-                    }}
+                    key={layer.id}
+                    className="flex flex-col items-center group"
+                    onMouseEnter={() => setHoveredId(layer.id)}
+                    onMouseLeave={() => setHoveredId(null)}
                   >
-                    <FontAwesomeIcon
-                      icon={layer.icon}
-                      className="text-white drop-shadow"
-                      style={{ fontSize: visible ? '1rem' : '0.75rem' }}
-                    />
+                    {/* Círculo */}
+                    <div
+                      onClick={() => onToggleLayer(layer.id)}
+                      className={`rounded-full flex items-center justify-center shadow-md transition-all duration-300 ease-out cursor-pointer group-hover:scale-110 group-hover:-translate-y-0.5 ${visible ? 'w-11 h-11' : 'w-9 h-9 sm:w-7 sm:h-7 opacity-40'
+                        }`}
+                      style={{
+                        backgroundColor: visible ? layer.color : '#9ca3af',
+                        boxShadow: visible ? `0 3px 12px ${layer.color}77` : 'none',
+                      }}
+                    >
+                      <FontAwesomeIcon
+                        icon={layer.icon}
+                        className="text-white drop-shadow"
+                        style={{ fontSize: visible ? '1rem' : '0.75rem' }}
+                      />
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
 
         </div>

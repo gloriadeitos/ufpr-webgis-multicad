@@ -50,3 +50,10 @@
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22) !important;
     backdrop-filter: blur(8px);
 }
+
+/* Escala — mobile: acima do layer toggle (footer), continua à esquerda */
+@media (max-width: 767px) {
+    .leaflet-bottom.leaflet-left {
+        bottom: calc(110px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+}

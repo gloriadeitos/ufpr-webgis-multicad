@@ -1,5 +1,7 @@
-import { FontAwesomeIcon, faLandmark, faUsers, faList, faDownload, faTable } from '../utils/Icons';
+import { useState, useRef, useEffect } from 'react';
+import { FontAwesomeIcon, faLandmark, faUsers, faList, faDownload, faTable, faBars } from '../utils/Icons';
 import MapLayerGallery from './MapLayerGallery';
+import ShareMenu from './ShareMenu';
 
 interface HeaderProps {
   baseLayer: string;
@@ -13,6 +15,7 @@ interface HeaderProps {
   onToggleDownload: () => void;
   attrSimpleOpen: boolean;
   onToggleAttrSimple: () => void;
+  onCloseAll: () => void;
 }
 
 const Header = ({
@@ -27,15 +30,40 @@ const Header = ({
   onToggleDownload,
   attrSimpleOpen,
   onToggleAttrSimple,
+  onCloseAll,
 }: HeaderProps) => {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Fecha ao clicar fora
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [mobileMenuOpen]);
+
+  const anyActive = legendVisible || downloadVisible || attrSimpleOpen;
+
+  const menuItems = [
+    { label: 'Legenda', icon: faList, active: legendVisible, onToggle: onToggleLegend },
+    { label: 'Download', icon: faDownload, active: downloadVisible, onToggle: onToggleDownload },
+    { label: 'Atributos', icon: faTable, active: attrSimpleOpen, onToggle: onToggleAttrSimple },
+    { label: 'Equipe', icon: faUsers, active: false, onToggle: () => { onCloseAll(); setMobileMenuOpen(false); onToggleSidebar(); } },
+  ];
+
   return (
     <header className="sticky top-0 z-20 bg-white/70 backdrop-blur-xl border-b border-gray-200/40 shadow-sm">
-      <div className="mx-auto px-5 py-2.5 flex justify-between items-center">
+      <div className="mx-auto px-4 py-2.5 flex justify-between items-center">
 
         {/* Logo + título */}
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gray-900 flex items-center justify-center shadow-sm shrink-0">
-            <FontAwesomeIcon icon={faLandmark} className="text-white text-sm" />
+          <div className="w-10 h-10 rounded-xl bg-gray-900 flex items-center justify-center shadow-sm shrink-0">
+            <FontAwesomeIcon icon={faLandmark} className="text-white text-base" />
           </div>
           <div>
             <h1 className="text-[15px] font-semibold text-gray-900 tracking-tight leading-none">
@@ -45,8 +73,8 @@ const Header = ({
           </div>
         </div>
 
-        {/* Ações */}
-        <div className="flex items-center gap-2">
+        {/* Ações — Desktop */}
+        <div className="hidden sm:flex items-center gap-2">
           <MapLayerGallery
             baseLayer={baseLayer}
             onBaseLayerChange={onBaseLayerChange}
@@ -75,12 +103,59 @@ const Header = ({
             <FontAwesomeIcon icon={faList} className="text-sm" />
           </button>
           <button
-            onClick={onToggleSidebar}
+            onClick={() => { onCloseAll(); setMobileMenuOpen(false); onToggleSidebar(); }}
             className="w-9 h-9 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 flex items-center justify-center transition-all duration-150"
             title="Equipe"
           >
             <FontAwesomeIcon icon={faUsers} className="text-sm" />
           </button>
+          <ShareMenu onOpen={() => { onCloseAll(); setMobileMenuOpen(false); }} />
+        </div>
+
+        {/* Ações — Mobile: hambúrguer */}
+        <div className="flex sm:hidden items-center gap-2 relative" ref={menuRef}>
+          {/* Galeria de mapas também visível no mobile */}
+          <MapLayerGallery
+            baseLayer={baseLayer}
+            onBaseLayerChange={onBaseLayerChange}
+            isOpen={mapGalleryOpen}
+            onToggle={onMapGalleryToggle}
+          />
+          <ShareMenu onOpen={() => { onCloseAll(); setMobileMenuOpen(false); }}
+          />
+          {/* Botão hambúrguer */}
+          <button
+            onClick={() => setMobileMenuOpen(o => !o)}
+            className={`relative flex items-center justify-center w-11 h-11 rounded-xl transition-all duration-150 ${mobileMenuOpen || anyActive ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}
+            title="Menu"
+          >
+            <FontAwesomeIcon icon={faBars} className="text-base" />
+            {anyActive && (
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-blue-500" />
+            )}
+          </button>
+
+          {/* Dropdown menu */}
+          {mobileMenuOpen && (
+            <div
+              className="absolute top-full right-0 mt-2 w-56 rounded-2xl shadow-xl border border-gray-200/60 overflow-hidden"
+              style={{ background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}
+            >
+              {menuItems.map(item => (
+                <button
+                  key={item.label}
+                  onClick={() => { item.onToggle(); setMobileMenuOpen(false); }}
+                  className={`flex items-center gap-4 w-full px-5 py-4 text-left text-[15px] font-medium transition-colors duration-150 border-b border-gray-100/80 last:border-b-0 ${item.active ? 'bg-blue-50 text-blue-700' : 'text-gray-700 active:bg-gray-100'}`}
+                >
+                  <span className={`flex items-center justify-center w-9 h-9 rounded-xl ${item.active ? 'bg-blue-100 text-blue-600' : 'bg-gray-100 text-gray-500'}`}>
+                    <FontAwesomeIcon icon={item.icon} className="text-base" />
+                  </span>
+                  {item.label}
+                  {item.active && <span className="ml-auto w-2 h-2 rounded-full bg-blue-500" />}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
       </div>

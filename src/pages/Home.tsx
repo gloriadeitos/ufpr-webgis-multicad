@@ -5,6 +5,7 @@ import type { LayerDockItem } from '../components/Footer';
 import Sidebar from '../components/Sidebar';
 import Map from '../components/Map';
 import AttributeTable from '../components/AttributeTable';
+import { useBreakpoint } from '../hooks/useBreakpoint';
 import { FontAwesomeIcon, faChevronUp, faChevronDown } from '../utils/Icons';
 import {
   faRoute,
@@ -45,10 +46,12 @@ const LAYERS: LayerDockItem[] = [
 const DEFAULT_VISIBLE = new Set(['lotes', 'edificacao', 'eixo_rua', 'ortofoto']);
 
 const Home = () => {
+  const { isMobile } = useBreakpoint();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mapGalleryOpen, setMapGalleryOpen] = useState(false);
   const [baseLayer, setBaseLayer] = useState('dark');
-  const [legendVisible, setLegendVisible] = useState(true);
+  // Legend starts closed on mobile — user opens it intentionally
+  const [legendVisible, setLegendVisible] = useState(() => window.innerWidth >= 768);
   const [downloadVisible, setDownloadVisible] = useState(false);
   const [attrTableOpen, setAttrTableOpen] = useState(false);
   const [attrSimpleOpen, setAttrSimpleOpen] = useState(false);
@@ -61,6 +64,17 @@ const Home = () => {
   const handleToggleLayer = (id: string) => {
     setLayerVisibility(prev => ({ ...prev, [id]: !prev[id] }));
   };
+
+  // Fecha todos os painéis abertos (legenda, download, atributos, galeria)
+  const closeAllPanels = () => {
+    setLegendVisible(false);
+    setDownloadVisible(false);
+    setAttrSimpleOpen(false);
+    setMapGalleryOpen(false);
+  };
+
+  // On mobile, hide the footer dock when a panel sheet is open; on all devices, hide when sidebar is open
+  const footerHidden = sidebarOpen || (isMobile && (legendVisible || downloadVisible || attrSimpleOpen));
 
   return (
     <div className="flex flex-col h-screen">
@@ -76,6 +90,7 @@ const Home = () => {
         onToggleDownload={() => setDownloadVisible(v => !v)}
         attrSimpleOpen={attrSimpleOpen}
         onToggleAttrSimple={() => setAttrSimpleOpen(v => !v)}
+        onCloseAll={closeAllPanels}
       />
 
       <div className="flex flex-col flex-1 overflow-hidden min-h-0">
@@ -94,6 +109,7 @@ const Home = () => {
                 legendVisible={legendVisible}
                 downloadVisible={downloadVisible}
                 attrVisible={attrSimpleOpen}
+                sidebarOpen={sidebarOpen}
               />
             </div>
           </main>
@@ -111,12 +127,14 @@ const Home = () => {
         )}
       </div>
 
-      {/* Seta de toggle da tabela — sobe/desce com ela */}
+      {/* Seta de toggle da tabela — escondida no mobile e quando sidebar está aberto */}
       <div
-        className="fixed left-1/2 -translate-x-1/2 z-31 pointer-events-none"
+        className="fixed left-1/2 -translate-x-1/2 z-31 pointer-events-none hidden sm:block"
         style={{
           bottom: attrTableOpen ? attrTableHeight : 0,
-          transition: attrTableResizing ? 'none' : 'bottom 0.3s cubic-bezier(0.4,0,0.2,1)',
+          transition: attrTableResizing ? 'none' : 'bottom 0.3s cubic-bezier(0.4,0,0.2,1), opacity 0.2s',
+          opacity: sidebarOpen ? 0 : 1,
+          pointerEvents: sidebarOpen ? 'none' : undefined,
         }}
       >
         <button
@@ -138,6 +156,7 @@ const Home = () => {
         baseLayer={baseLayer}
         tableOffset={attrTableOpen ? attrTableHeight : 0}
         tableResizing={attrTableResizing}
+        hidden={footerHidden}
       />
     </div>
   );

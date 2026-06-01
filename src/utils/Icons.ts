@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faApple, faLinkedin, faGithub } from '@fortawesome/free-brands-svg-icons';
+import { faApple, faLinkedin, faGithub, faWhatsapp, faFacebook, faXTwitter, faTelegram } from '@fortawesome/free-brands-svg-icons';
 import {
     faMap,
     faLayerGroup,
@@ -27,6 +27,10 @@ import {
     faTableColumns,
     faMagnifyingGlass,
     faTable,
+    faShareNodes,
+    faCopy,
+    faCheck,
+    faQrcode,
 } from '@fortawesome/free-solid-svg-icons';
 
 export {
@@ -35,6 +39,10 @@ export {
     faApple,
     faLinkedin,
     faGithub,
+    faWhatsapp,
+    faFacebook,
+    faXTwitter,
+    faTelegram,
     // solid icons
     faMap,
     faLayerGroup,
@@ -62,4 +70,8 @@ export {
     faTableColumns,
     faMagnifyingGlass,
     faTable,
+    faShareNodes,
+    faCopy,
+    faCheck,
+    faQrcode,
 };
