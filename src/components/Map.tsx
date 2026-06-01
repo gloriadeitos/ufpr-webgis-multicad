@@ -3,7 +3,7 @@ import { MapContainer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import proj4 from 'proj4';
 import '@geoman-io/leaflet-geoman-free';
-import MapLegend from './MapLegend';
+import MapPanel from './MapPanel';
 import 'leaflet/dist/leaflet.css';
 
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -90,7 +90,8 @@ const BaseLayerController = ({ baseLayer }: { baseLayer: string }) => {
             map.setMinZoom(cfg.minZoom);
             // sem attribution: gerenciado manualmente via div externo
             // maxNativeZoom: tile server só tem até cfg.maxZoom, mas o mapa pode ir além (upscale)
-            tileLayerRef.current = L.tileLayer(cfg.url, { minZoom: cfg.minZoom, maxNativeZoom: cfg.maxZoom, maxZoom: 23 }).addTo(map);
+            tileLayerRef.current = L.tileLayer(cfg.url, { minZoom: cfg.minZoom, maxNativeZoom: cfg.maxZoom, maxZoom: 23, zIndex: 1 }).addTo(map);
+            tileLayerRef.current.bringToBack();
             const z = map.getZoom();
             if (z < cfg.minZoom) map.setZoom(cfg.minZoom);
         }
@@ -180,6 +181,8 @@ interface MapProps {
     baseLayer: string;
     layers: LayerConfig[];
     layerVisibility: Record<string, boolean>;
+    legendVisible?: boolean;
+    downloadVisible?: boolean;
 }
 
 // ─── Scale bar ────────────────────────────────────────────────────────────────
@@ -304,7 +307,7 @@ const NorthArrow = () => {
     return null;
 };
 
-const Map = ({ baseLayer, layers, layerVisibility }: MapProps) => {
+const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false }: MapProps) => {
     const attribution = BASE_LAYER_CONFIGS[baseLayer]?.attribution ?? '';
     const [rasterLoading, setRasterLoading] = useState<string | null>(null);
     const isError = rasterLoading?.startsWith('❌');
@@ -354,7 +357,7 @@ const Map = ({ baseLayer, layers, layerVisibility }: MapProps) => {
                     {isError && <div style={{ fontSize: '11px', marginTop: '6px', opacity: 0.8 }}>Clique para fechar</div>}
                 </div>
             )}
-            <MapLegend layers={layers} layerVisibility={layerVisibility} />
+            {(legendVisible || downloadVisible) && <MapPanel layers={layers} layerVisibility={layerVisibility} legendVisible={legendVisible} downloadVisible={downloadVisible} />}
             {/* Atribuição manual — muda com o basemap */}
             <div
                 style={{
@@ -381,6 +384,7 @@ const TileLayerComp = ({ layer, visible }: { layer: LayerConfig; visible: boolea
             minZoom: layer.minZoom ?? 16,
             maxZoom: layer.maxZoom ?? 21,
             tileSize: 256,
+            zIndex: 2,
         });
         tileLayerRef.current = tl;
         if (visible) tl.addTo(map);

@@ -20,6 +20,7 @@ import {
     faEyeSlash,
     faDownload,
     faLandmark,
+    faList,
 } from '@fortawesome/free-solid-svg-icons';
 
 export {
@@ -48,4 +49,5 @@ export {
     faEyeSlash,
     faDownload,
     faLandmark,
+    faList,
 };

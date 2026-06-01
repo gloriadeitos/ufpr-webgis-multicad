@@ -46,6 +46,8 @@ const Home = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mapGalleryOpen, setMapGalleryOpen] = useState(false);
   const [baseLayer, setBaseLayer] = useState('dark');
+  const [legendVisible, setLegendVisible] = useState(true);
+  const [downloadVisible, setDownloadVisible] = useState(false);
   const [layerVisibility, setLayerVisibility] = useState<Record<string, boolean>>(
     Object.fromEntries(LAYERS.map(l => [l.id, DEFAULT_VISIBLE.has(l.id)]))
   );
@@ -77,6 +79,10 @@ const Home = () => {
         onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
         mapGalleryOpen={mapGalleryOpen}
         onMapGalleryToggle={() => setMapGalleryOpen(!mapGalleryOpen)}
+        legendVisible={legendVisible}
+        onToggleLegend={() => setLegendVisible(v => !v)}
+        downloadVisible={downloadVisible}
+        onToggleDownload={() => setDownloadVisible(v => !v)}
       />
 
       <div className="flex flex-1 relative overflow-hidden">
@@ -91,6 +97,8 @@ const Home = () => {
               baseLayer={baseLayer}
               layers={LAYERS}
               layerVisibility={layerVisibility}
+              legendVisible={legendVisible}
+              downloadVisible={downloadVisible}
             />
           </div>
         </main>
@@ -100,7 +108,7 @@ const Home = () => {
         layers={LAYERS}
         layerVisibility={layerVisibility}
         onToggleLayer={handleToggleLayer}
-        onDownloadLayer={handleDownloadLayer}
+        baseLayer={baseLayer}
       />
     </div>
   );

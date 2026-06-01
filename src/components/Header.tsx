@@ -1,4 +1,4 @@
-import { FontAwesomeIcon, faLandmark, faUsers } from '../utils/Icons';
+import { FontAwesomeIcon, faLandmark, faUsers, faList, faDownload } from '../utils/Icons';
 import MapLayerGallery from './MapLayerGallery';
 
 interface HeaderProps {
@@ -7,6 +7,10 @@ interface HeaderProps {
   onToggleSidebar: () => void;
   mapGalleryOpen: boolean;
   onMapGalleryToggle: () => void;
+  legendVisible: boolean;
+  onToggleLegend: () => void;
+  downloadVisible: boolean;
+  onToggleDownload: () => void;
 }
 
 const Header = ({
@@ -15,6 +19,10 @@ const Header = ({
   onToggleSidebar,
   mapGalleryOpen,
   onMapGalleryToggle,
+  legendVisible,
+  onToggleLegend,
+  downloadVisible,
+  onToggleDownload,
 }: HeaderProps) => {
   return (
     <header className="sticky top-0 z-20 bg-white/70 backdrop-blur-xl border-b border-gray-200/40 shadow-sm">
@@ -41,6 +49,20 @@ const Header = ({
             isOpen={mapGalleryOpen}
             onToggle={onMapGalleryToggle}
           />
+          <button
+            onClick={onToggleDownload}
+            className={`flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-150 ${downloadVisible ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 hover:bg-gray-200 text-gray-600'}`}
+            title="Download de camadas"
+          >
+            <FontAwesomeIcon icon={faDownload} className="text-sm" />
+          </button>
+          <button
+            onClick={onToggleLegend}
+            className={`flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-150 ${legendVisible ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 hover:bg-gray-200 text-gray-600'}`}
+            title="Legenda"
+          >
+            <FontAwesomeIcon icon={faList} className="text-sm" />
+          </button>
           <button
             onClick={onToggleSidebar}
             className="w-9 h-9 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 flex items-center justify-center transition-all duration-150"

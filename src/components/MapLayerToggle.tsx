@@ -26,15 +26,23 @@ const MapLayerToggle = ({ baseLayer, onBaseLayerChange }: MapLayerToggleProps) =
         setIsOpen(false);
     };
 
+    const isDark = baseLayer === 'satellite' || baseLayer === 'dark';
+    const darkTextStyle = isDark
+        ? { textShadow: '0 0 4px rgba(0,0,0,0.9), 0 0 4px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,1)' }
+        : undefined;
+
     return (
         <div className="relative" ref={menuRef}>
             <button
                 onClick={() => setIsOpen(!isOpen)}
                 className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-all duration-200 ${isOpen
                     ? 'bg-blue-100 text-blue-700 border border-blue-300'
-                    : 'bg-gray-100/80 hover:bg-gray-200/80 text-gray-700 border border-gray-200/50'
+                    : isDark
+                        ? 'bg-black/20 hover:bg-black/30 text-white border border-white/30'
+                        : 'bg-gray-100/80 hover:bg-gray-200/80 text-gray-700 border border-gray-200/50'
                     }`}
                 title="Mapa Base"
+                style={isOpen ? undefined : darkTextStyle}
             >
                 <FontAwesomeIcon icon={faMap} className="text-lg" />
                 <span className="text-sm font-medium hidden sm:inline">
