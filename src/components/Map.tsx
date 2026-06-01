@@ -187,6 +187,7 @@ interface MapProps {
     downloadVisible?: boolean;
     attrVisible?: boolean;
     sidebarOpen?: boolean;
+    footerHidden?: boolean;
 }
 
 // ─── Scale bar ────────────────────────────────────────────────────────────────
@@ -333,7 +334,7 @@ const NorthArrow = () => {
     return null;
 };
 
-const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false, attrVisible = false, sidebarOpen = false }: MapProps) => {
+const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false, attrVisible = false, sidebarOpen = false, footerHidden = true }: MapProps) => {
     const attribution = BASE_LAYER_CONFIGS[baseLayer]?.attribution ?? '';
     const [rasterLoading, setRasterLoading] = useState<string | null>(null);
     const isError = rasterLoading?.startsWith('❌');
@@ -348,7 +349,7 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
         if (sidebarOpen) setCoordsCollapsed(true);
     }, [sidebarOpen]);
     return (
-        <div className="relative h-full w-full">
+        <div className={`relative h-full w-full${isMobile && !footerHidden ? ' has-footer' : ''}`}>
             <MapContainer
                 center={[-25.456668, -49.227255]}
                 zoom={isMobile ? 18 : 19}

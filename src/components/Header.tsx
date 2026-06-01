@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { FontAwesomeIcon, faLandmark, faUsers, faList, faDownload, faTable, faBars } from '../utils/Icons';
 import MapLayerGallery from './MapLayerGallery';
 import ShareMenu from './ShareMenu';
@@ -34,12 +35,19 @@ const Header = ({
 }: HeaderProps) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const hamburgerRef = useRef<HTMLButtonElement>(null);
+  const mobileDropdownRef = useRef<HTMLDivElement>(null);
+  const [menuTop, setMenuTop] = useState(0);
 
-  // Fecha ao clicar fora
+  // Fecha ao clicar fora (verifica tanto o container mobile quanto o portal do dropdown)
   useEffect(() => {
     if (!mobileMenuOpen) return;
     const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        menuRef.current && !menuRef.current.contains(target) &&
+        mobileDropdownRef.current && !mobileDropdownRef.current.contains(target)
+      ) {
         setMobileMenuOpen(false);
       }
     };
@@ -125,7 +133,14 @@ const Header = ({
           />
           {/* Botão hambúrguer */}
           <button
-            onClick={() => setMobileMenuOpen(o => !o)}
+            ref={hamburgerRef}
+            onClick={() => {
+              if (!mobileMenuOpen) {
+                const header = hamburgerRef.current?.closest('header');
+                if (header) setMenuTop(header.getBoundingClientRect().bottom + 10);
+              }
+              setMobileMenuOpen(o => !o);
+            }}
             className={`relative flex items-center justify-center w-11 h-11 rounded-xl transition-all duration-150 ${mobileMenuOpen || anyActive ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}
             title="Menu"
           >
@@ -135,11 +150,24 @@ const Header = ({
             )}
           </button>
 
-          {/* Dropdown menu */}
-          {mobileMenuOpen && (
+          {/* Dropdown menu — portal para escapar do backdrop-filter do header */}
+          {mobileMenuOpen && createPortal(
             <div
-              className="absolute top-full right-0 mt-2 w-56 rounded-2xl shadow-xl border border-gray-200/60 overflow-hidden"
-              style={{ background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}
+              ref={mobileDropdownRef}
+              style={{
+                position: 'fixed',
+                top: menuTop,
+                right: 10,
+                zIndex: 9999,
+                width: '224px',
+                borderRadius: '16px',
+                overflow: 'hidden',
+                boxShadow: '0 8px 32px rgba(0,0,0,0.18), 0 1px 4px rgba(0,0,0,0.08)',
+                border: '1px solid rgba(0,0,0,0.08)',
+                background: 'rgba(255,255,255,0.94)',
+                backdropFilter: 'blur(20px) saturate(180%)',
+                WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+              }}
             >
               {menuItems.map(item => (
                 <button
@@ -154,7 +182,8 @@ const Header = ({
                   {item.active && <span className="ml-auto w-2 h-2 rounded-full bg-blue-500" />}
                 </button>
               ))}
-            </div>
+            </div>,
+            document.body
           )}
         </div>
 

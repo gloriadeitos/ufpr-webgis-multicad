@@ -110,6 +110,7 @@ const Home = () => {
                 downloadVisible={downloadVisible}
                 attrVisible={attrSimpleOpen}
                 sidebarOpen={sidebarOpen}
+                footerHidden={footerHidden}
               />
             </div>
           </main>

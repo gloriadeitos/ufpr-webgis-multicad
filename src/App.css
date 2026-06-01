@@ -51,9 +51,16 @@
     backdrop-filter: blur(8px);
 }
 
-/* Escala — mobile: acima do layer toggle (footer), continua à esquerda */
+/* Escala — mobile: sobe acima do layer toggle quando ele estiver visível */
 @media (max-width: 767px) {
+
+    /* Footer oculto: escala na posição baixa normal */
     .leaflet-bottom.leaflet-left {
-        bottom: calc(110px + env(safe-area-inset-bottom, 0px)) !important;
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    /* Footer visível: escala sobe para não sobrepor os círculos */
+    .has-footer .leaflet-bottom.leaflet-left {
+        bottom: calc(120px + env(safe-area-inset-bottom, 0px)) !important;
     }
 }
