@@ -34,7 +34,7 @@ const LAYERS: LayerDockItem[] = [
     tileUrl: `${import.meta.env.BASE_URL}Produtos/Ortofoto/{z}/{x}/{y}.png`,
     opacity: 0.85,
     minZoom: 16,
-    maxZoom: 21,
+    maxZoom: 23,
     color: '#F97316',
     icon: faPanorama,
   },

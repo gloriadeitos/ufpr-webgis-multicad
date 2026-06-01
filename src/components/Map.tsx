@@ -88,12 +88,11 @@ const BaseLayerController = ({ baseLayer }: { baseLayer: string }) => {
         const cfg = BASE_LAYER_CONFIGS[baseLayer];
         if (cfg) {
             map.setMinZoom(cfg.minZoom);
-            map.setMaxZoom(cfg.maxZoom);
             // sem attribution: gerenciado manualmente via div externo
-            tileLayerRef.current = L.tileLayer(cfg.url, { minZoom: cfg.minZoom, maxZoom: cfg.maxZoom }).addTo(map);
+            // maxNativeZoom: tile server só tem até cfg.maxZoom, mas o mapa pode ir além (upscale)
+            tileLayerRef.current = L.tileLayer(cfg.url, { minZoom: cfg.minZoom, maxNativeZoom: cfg.maxZoom, maxZoom: 23 }).addTo(map);
             const z = map.getZoom();
             if (z < cfg.minZoom) map.setZoom(cfg.minZoom);
-            else if (z > cfg.maxZoom) map.setZoom(cfg.maxZoom);
         }
     }, [baseLayer, map]);
 
@@ -235,7 +234,7 @@ const CoordsDisplay = () => {
                 'padding:10px 14px',
                 'box-shadow:0 4px 24px rgba(0,0,0,0.12),0 1px 4px rgba(0,0,0,0.08)',
                 'pointer-events:none',
-                'margin-bottom:6px',
+                'margin-bottom:30px',
                 'min-width:220px',
             ].join(';');
             container.innerHTML = `
@@ -314,6 +313,7 @@ const Map = ({ baseLayer, layers, layerVisibility }: MapProps) => {
             <MapContainer
                 center={[-25.456668, -49.227255]}
                 zoom={19}
+                maxZoom={23}
                 style={{ height: '100%', width: '100%' }}
                 className="z-0"
                 zoomControl={false}
