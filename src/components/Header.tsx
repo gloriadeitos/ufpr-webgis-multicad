@@ -1,4 +1,4 @@
-import { FontAwesomeIcon, faLandmark, faUsers, faList, faDownload } from '../utils/Icons';
+import { FontAwesomeIcon, faLandmark, faUsers, faList, faDownload, faTable } from '../utils/Icons';
 import MapLayerGallery from './MapLayerGallery';
 
 interface HeaderProps {
@@ -11,6 +11,8 @@ interface HeaderProps {
   onToggleLegend: () => void;
   downloadVisible: boolean;
   onToggleDownload: () => void;
+  attrSimpleOpen: boolean;
+  onToggleAttrSimple: () => void;
 }
 
 const Header = ({
@@ -23,6 +25,8 @@ const Header = ({
   onToggleLegend,
   downloadVisible,
   onToggleDownload,
+  attrSimpleOpen,
+  onToggleAttrSimple,
 }: HeaderProps) => {
   return (
     <header className="sticky top-0 z-20 bg-white/70 backdrop-blur-xl border-b border-gray-200/40 shadow-sm">
@@ -49,6 +53,13 @@ const Header = ({
             isOpen={mapGalleryOpen}
             onToggle={onMapGalleryToggle}
           />
+          <button
+            onClick={onToggleAttrSimple}
+            className={`flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-150 ${attrSimpleOpen ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 hover:bg-gray-200 text-gray-600'}`}
+            title="Tabela de atributos"
+          >
+            <FontAwesomeIcon icon={faTable} className="text-sm" />
+          </button>
           <button
             onClick={onToggleDownload}
             className={`flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-150 ${downloadVisible ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 hover:bg-gray-200 text-gray-600'}`}

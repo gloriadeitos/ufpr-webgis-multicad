@@ -183,6 +183,7 @@ interface MapProps {
     layerVisibility: Record<string, boolean>;
     legendVisible?: boolean;
     downloadVisible?: boolean;
+    attrVisible?: boolean;
 }
 
 // ─── Scale bar ────────────────────────────────────────────────────────────────
@@ -307,7 +308,7 @@ const NorthArrow = () => {
     return null;
 };
 
-const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false }: MapProps) => {
+const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false, attrVisible = false }: MapProps) => {
     const attribution = BASE_LAYER_CONFIGS[baseLayer]?.attribution ?? '';
     const [rasterLoading, setRasterLoading] = useState<string | null>(null);
     const isError = rasterLoading?.startsWith('❌');
@@ -357,7 +358,7 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
                     {isError && <div style={{ fontSize: '11px', marginTop: '6px', opacity: 0.8 }}>Clique para fechar</div>}
                 </div>
             )}
-            {(legendVisible || downloadVisible) && <MapPanel layers={layers} layerVisibility={layerVisibility} legendVisible={legendVisible} downloadVisible={downloadVisible} />}
+            {(legendVisible || downloadVisible || attrVisible) && <MapPanel layers={layers} layerVisibility={layerVisibility} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} />}
             {/* Atribuição manual — muda com o basemap */}
             <div
                 style={{

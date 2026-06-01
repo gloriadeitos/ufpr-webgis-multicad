@@ -4,6 +4,8 @@ import Footer from '../components/Footer';
 import type { LayerDockItem } from '../components/Footer';
 import Sidebar from '../components/Sidebar';
 import Map from '../components/Map';
+import AttributeTable from '../components/AttributeTable';
+import { FontAwesomeIcon, faChevronUp, faChevronDown } from '../utils/Icons';
 import {
   faRoute,
   faRoad,
@@ -48,27 +50,16 @@ const Home = () => {
   const [baseLayer, setBaseLayer] = useState('dark');
   const [legendVisible, setLegendVisible] = useState(true);
   const [downloadVisible, setDownloadVisible] = useState(false);
+  const [attrTableOpen, setAttrTableOpen] = useState(false);
+  const [attrSimpleOpen, setAttrSimpleOpen] = useState(false);
+  const [attrTableHeight, setAttrTableHeight] = useState(220);
+  const [attrTableResizing, setAttrTableResizing] = useState(false);
   const [layerVisibility, setLayerVisibility] = useState<Record<string, boolean>>(
     Object.fromEntries(LAYERS.map(l => [l.id, DEFAULT_VISIBLE.has(l.id)]))
   );
 
   const handleToggleLayer = (id: string) => {
     setLayerVisibility(prev => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const handleDownloadLayer = (id: string) => {
-    const layer = LAYERS.find(l => l.id === id);
-    if (!layer) return;
-    const link = document.createElement('a');
-    const href = layer.file
-      ? `${import.meta.env.BASE_URL}Produtos/${layer.file}`
-      : (layer.url ?? '');
-    if (!href) return;
-    link.href = href;
-    link.download = layer.file || layer.label;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   };
 
   return (
@@ -83,25 +74,61 @@ const Home = () => {
         onToggleLegend={() => setLegendVisible(v => !v)}
         downloadVisible={downloadVisible}
         onToggleDownload={() => setDownloadVisible(v => !v)}
+        attrSimpleOpen={attrSimpleOpen}
+        onToggleAttrSimple={() => setAttrSimpleOpen(v => !v)}
       />
 
-      <div className="flex flex-1 relative overflow-hidden">
-        <Sidebar
-          isOpen={sidebarOpen}
-          onClose={() => setSidebarOpen(false)}
-        />
+      <div className="flex flex-col flex-1 overflow-hidden min-h-0">
+        <div className="flex flex-1 relative overflow-hidden min-h-0">
+          <Sidebar
+            isOpen={sidebarOpen}
+            onClose={() => setSidebarOpen(false)}
+          />
 
-        <main className="flex-1 w-full">
-          <div className="h-full w-full">
-            <Map
-              baseLayer={baseLayer}
-              layers={LAYERS}
-              layerVisibility={layerVisibility}
-              legendVisible={legendVisible}
-              downloadVisible={downloadVisible}
-            />
-          </div>
-        </main>
+          <main className="flex-1 w-full min-h-0">
+            <div className="h-full w-full">
+              <Map
+                baseLayer={baseLayer}
+                layers={LAYERS}
+                layerVisibility={layerVisibility}
+                legendVisible={legendVisible}
+                downloadVisible={downloadVisible}
+                attrVisible={attrSimpleOpen}
+              />
+            </div>
+          </main>
+        </div>
+
+        {attrTableOpen && (
+          <AttributeTable
+            layers={LAYERS}
+            height={attrTableHeight}
+            onHeightChange={setAttrTableHeight}
+            onClose={() => setAttrTableOpen(false)}
+            onResizeStart={() => setAttrTableResizing(true)}
+            onResizeEnd={() => setAttrTableResizing(false)}
+          />
+        )}
+      </div>
+
+      {/* Seta de toggle da tabela — sobe/desce com ela */}
+      <div
+        className="fixed left-1/2 -translate-x-1/2 z-31 pointer-events-none"
+        style={{
+          bottom: attrTableOpen ? attrTableHeight : 0,
+          transition: attrTableResizing ? 'none' : 'bottom 0.3s cubic-bezier(0.4,0,0.2,1)',
+        }}
+      >
+        <button
+          onClick={() => setAttrTableOpen(v => !v)}
+          className={`pointer-events-auto flex items-center justify-center w-12 h-5 rounded-t-lg border-t border-x transition-colors duration-150 ${attrTableOpen
+            ? 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+            : 'bg-white/80 border-gray-300/70 backdrop-blur-sm text-gray-600 hover:bg-white'
+            }`}
+          title={attrTableOpen ? 'Fechar tabela' : 'Abrir tabela de atributos'}
+        >
+          <FontAwesomeIcon icon={attrTableOpen ? faChevronDown : faChevronUp} className="text-[9px]" />
+        </button>
       </div>
 
       <Footer
@@ -109,6 +136,8 @@ const Home = () => {
         layerVisibility={layerVisibility}
         onToggleLayer={handleToggleLayer}
         baseLayer={baseLayer}
+        tableOffset={attrTableOpen ? attrTableHeight : 0}
+        tableResizing={attrTableResizing}
       />
     </div>
   );

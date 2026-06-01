@@ -12,65 +12,73 @@ interface FooterProps {
   layerVisibility: Record<string, boolean>;
   onToggleLayer: (id: string) => void;
   baseLayer?: string;
+  tableOffset?: number;
+  tableResizing?: boolean;
 }
 
 const DARK_BASEMAPS = new Set(['satellite', 'dark']);
 
-const Footer = ({ layers, layerVisibility, onToggleLayer, baseLayer = 'osm' }: FooterProps) => {
+const Footer = ({ layers, layerVisibility, onToggleLayer, baseLayer = 'osm', tableOffset = 0, tableResizing = false }: FooterProps) => {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [barHovered, setBarHovered] = useState(false);
   const hoveredLayer = layers.find(l => l.id === hoveredId);
   const isDark = DARK_BASEMAPS.has(baseLayer);
 
   return (
-    <footer className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
-      <div
-        className="pointer-events-auto bg-white/20 backdrop-blur-2xl border border-white/40 rounded-3xl shadow-2xl px-5 pt-2 pb-3 flex flex-col items-center gap-0"
-        onMouseEnter={() => setBarHovered(true)}
-        onMouseLeave={() => { setBarHovered(false); setHoveredId(null); }}
-      >
+    <footer
+      className="fixed left-1/2 -translate-x-1/2 z-30 pointer-events-none"
+      style={{ bottom: tableOffset + 32, transition: tableResizing ? 'none' : 'bottom 0.3s cubic-bezier(0.4,0,0.2,1)' }}
+    >
+      <div className="flex flex-col items-center gap-1.5">
+        <div
+          className="pointer-events-auto bg-white/20 backdrop-blur-2xl border border-white/40 rounded-3xl shadow-2xl px-5 pt-2 pb-3 flex flex-col items-center gap-0"
+          onMouseEnter={() => setBarHovered(true)}
+          onMouseLeave={() => { setBarHovered(false); setHoveredId(null); }}
+        >
 
-        {/* Área do label — aparece/some com a barra, texto troca sem animação */}
-        <div className={`overflow-hidden transition-all duration-200 ease-out flex items-center justify-center ${barHovered ? 'max-h-5 opacity-100 mb-2' : 'max-h-0 opacity-0 mb-0'
-          }`}>
-          <p
-            className={`text-[11px] font-medium text-center whitespace-nowrap ${isDark ? 'text-white' : 'text-gray-700'}`}
-            style={isDark ? { textShadow: '0 0 4px rgba(0,0,0,0.9), 0 0 4px rgba(0,0,0,0.9)' } : undefined}
-          >
-            {hoveredLayer?.label ?? '\u00A0'}
-          </p>
-        </div>
+          {/* Área do label — aparece/some com a barra, texto troca sem animação */}
+          <div className={`overflow-hidden transition-all duration-200 ease-out flex items-center justify-center ${barHovered ? 'max-h-5 opacity-100 mb-2' : 'max-h-0 opacity-0 mb-0'
+            }`}>
+            <p
+              className={`text-[11px] font-medium text-center whitespace-nowrap ${isDark ? 'text-white' : 'text-gray-700'}`}
+              style={isDark ? { textShadow: '0 0 4px rgba(0,0,0,0.9), 0 0 4px rgba(0,0,0,0.9)' } : undefined}
+            >
+              {hoveredLayer?.label ?? '\u00A0'}
+            </p>
+          </div>
 
-        {/* Círculos */}
-        <div className="flex items-end gap-6">
-          {layers.map(layer => {
-            const visible = layerVisibility[layer.id] ?? true;
-            return (
-              <div
-                key={layer.id}
-                className="flex flex-col items-center group"
-                onMouseEnter={() => setHoveredId(layer.id)}
-                onMouseLeave={() => setHoveredId(null)}
-              >
-                {/* Círculo */}
+          {/* Círculos */}
+          <div className="flex items-end gap-6">
+            {layers.map(layer => {
+              const visible = layerVisibility[layer.id] ?? true;
+              return (
                 <div
-                  onClick={() => onToggleLayer(layer.id)}
-                  className={`rounded-full flex items-center justify-center shadow-md transition-all duration-300 ease-out cursor-pointer group-hover:scale-110 group-hover:-translate-y-0.5 ${visible ? 'w-11 h-11' : 'w-7 h-7 opacity-40'
-                    }`}
-                  style={{
-                    backgroundColor: visible ? layer.color : '#9ca3af',
-                    boxShadow: visible ? `0 3px 12px ${layer.color}77` : 'none',
-                  }}
+                  key={layer.id}
+                  className="flex flex-col items-center group"
+                  onMouseEnter={() => setHoveredId(layer.id)}
+                  onMouseLeave={() => setHoveredId(null)}
                 >
-                  <FontAwesomeIcon
-                    icon={layer.icon}
-                    className="text-white drop-shadow"
-                    style={{ fontSize: visible ? '1rem' : '0.75rem' }}
-                  />
+                  {/* Círculo */}
+                  <div
+                    onClick={() => onToggleLayer(layer.id)}
+                    className={`rounded-full flex items-center justify-center shadow-md transition-all duration-300 ease-out cursor-pointer group-hover:scale-110 group-hover:-translate-y-0.5 ${visible ? 'w-11 h-11' : 'w-7 h-7 opacity-40'
+                      }`}
+                    style={{
+                      backgroundColor: visible ? layer.color : '#9ca3af',
+                      boxShadow: visible ? `0 3px 12px ${layer.color}77` : 'none',
+                    }}
+                  >
+                    <FontAwesomeIcon
+                      icon={layer.icon}
+                      className="text-white drop-shadow"
+                      style={{ fontSize: visible ? '1rem' : '0.75rem' }}
+                    />
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+
         </div>
 
       </div>

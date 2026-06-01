@@ -12,6 +12,8 @@ import {
     faUsers,
     faChevronLeft,
     faChevronRight,
+    faChevronUp,
+    faChevronDown,
     faRoad,
     faRoute,
     faSatellite,
@@ -21,6 +23,10 @@ import {
     faDownload,
     faLandmark,
     faList,
+    faFilter,
+    faTableColumns,
+    faMagnifyingGlass,
+    faTable,
 } from '@fortawesome/free-solid-svg-icons';
 
 export {
@@ -41,6 +47,8 @@ export {
     faUsers,
     faChevronLeft,
     faChevronRight,
+    faChevronUp,
+    faChevronDown,
     faRoad,
     faRoute,
     faSatellite,
@@ -50,4 +58,8 @@ export {
     faDownload,
     faLandmark,
     faList,
+    faFilter,
+    faTableColumns,
+    faMagnifyingGlass,
+    faTable,
 };
