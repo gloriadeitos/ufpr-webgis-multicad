@@ -49,25 +49,30 @@ const Footer = ({ layers, layerVisibility, onToggleLayer, baseLayer = 'osm', tab
           </div>
 
           {/* Círculos — scrollable horizontally on small screens */}
-          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: 'calc(100vw - 48px)' }} className="scrollbar-thin">
+          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: 'calc(100vw - 48px)', padding: '4px 2px' }} className="scrollbar-thin">
             <div className="flex items-end gap-3 sm:gap-5 px-0.5">
               {layers.map(layer => {
                 const visible = layerVisibility[layer.id] ?? true;
+                const isHovered = hoveredId === layer.id;
                 return (
                   <div
                     key={layer.id}
-                    className="flex flex-col items-center group"
+                    className="flex flex-col items-center"
                     onMouseEnter={() => setHoveredId(layer.id)}
                     onMouseLeave={() => setHoveredId(null)}
                   >
                     {/* Círculo */}
                     <div
                       onClick={() => onToggleLayer(layer.id)}
-                      className={`rounded-full flex items-center justify-center shadow-md transition-all duration-300 ease-out cursor-pointer group-hover:scale-110 group-hover:-translate-y-0.5 ${visible ? 'w-11 h-11' : 'w-9 h-9 sm:w-7 sm:h-7 opacity-40'
-                        }`}
+                      className={`rounded-full flex items-center justify-center cursor-pointer transition-all duration-300 ease-out ${visible ? 'w-11 h-11' : 'w-9 h-9 sm:w-7 sm:h-7 opacity-40'}`}
                       style={{
                         backgroundColor: visible ? layer.color : '#9ca3af',
-                        boxShadow: visible ? `0 3px 12px ${layer.color}77` : 'none',
+                        transform: isHovered && visible ? 'scale(1.1) translateY(-2px)' : undefined,
+                        boxShadow: isHovered && visible
+                          ? `0 6px 20px ${layer.color}99`
+                          : visible
+                            ? `0 3px 12px ${layer.color}77`
+                            : 'none',
                       }}
                     >
                       <FontAwesomeIcon

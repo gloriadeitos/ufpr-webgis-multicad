@@ -1,46 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MapContainer, useMap } from 'react-leaflet';
-import L from 'leaflet';
+import 'ol/ol.css';
+import OLMap from 'ol/Map';
+import View from 'ol/View';
+import TileLayer from 'ol/layer/Tile';
+import WebGLTileLayer from 'ol/layer/WebGLTile';
+import VectorLayer from 'ol/layer/Vector';
+import VectorSource from 'ol/source/Vector';
+import XYZ from 'ol/source/XYZ';
+import GeoTIFFSource from 'ol/source/GeoTIFF';
+import { fromLonLat, transform } from 'ol/proj';
+import { GeoJSON } from 'ol/format';
+import { Style, Stroke, Fill, Circle as CircleStyle } from 'ol/style';
+import { defaults as defaultControls } from 'ol/control';
+import Overlay from 'ol/Overlay';
 import proj4 from 'proj4';
-import '@geoman-io/leaflet-geoman-free';
+import { register } from 'ol/proj/proj4';
 import MapPanel from './MapPanel';
 import MapPanelSheet from './MapPanelSheet';
 import { useBreakpoint } from '../hooks/useBreakpoint';
-import 'leaflet/dist/leaflet.css';
+import Draw from 'ol/interaction/Draw';
+import Modify from 'ol/interaction/Modify';
+import Snap from 'ol/interaction/Snap';
+import Select from 'ol/interaction/Select';
 
-delete (L.Icon.Default.prototype as any)._getIconUrl;
-L.Icon.Default.mergeOptions({
-    iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
-    iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
-    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
-});
-
-// SIRGAS 2000 / UTM zone 22S (EPSG:31982) — cobre Curitiba/PR
+// Configuração do SIRGAS 2000 / UTM zone 22S (EPSG:31982)
 proj4.defs(
     'EPSG:31982',
     '+proj=utm +zone=22 +south +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs'
 );
+register(proj4);
 
-// Reprojecta recursivamente coordenadas de EPSG:31982 → WGS84
-const reprojectCoords = (coords: any): any => {
-    if (typeof coords[0] === 'number') {
-        const [lon, lat] = proj4('EPSG:31982', 'EPSG:4326', [coords[0], coords[1]]);
-        return coords.length > 2 ? [lon, lat, coords[2]] : [lon, lat];
-    }
-    return (coords as any[]).map(reprojectCoords);
-};
-
-const reprojectGeoJSON = (geojson: any): any => {
-    const clone = JSON.parse(JSON.stringify(geojson));
-    if (Array.isArray(clone.features)) {
-        clone.features.forEach((feature: any) => {
-            if (feature.geometry?.coordinates) {
-                feature.geometry.coordinates = reprojectCoords(feature.geometry.coordinates);
-            }
-        });
-    }
-    return clone;
-};
+// Constantes de projeção
+const DEFAULT_PROJECTION = 'EPSG:3857';
+const GEOGRAPHIC_PROJECTION = 'EPSG:4326';
+const UTM_PROJECTION = 'EPSG:31982';
 
 export interface LayerConfig {
     id: string;
@@ -56,14 +49,6 @@ export interface LayerConfig {
     maxZoom?: number;
 }
 
-// Detecta se o GeoJSON precisa ser reprojetado de EPSG:31982 → WGS84
-const detectNeedsReproject = (geojson: any): boolean => {
-    const name: string = geojson?.crs?.properties?.name ?? '';
-    if (name.includes('CRS84') || name.includes('4326')) return false;
-    if (name.includes('31982')) return true;
-    return false; // assume WGS84
-};
-
 const BASE_LAYER_CONFIGS: Record<string, { url: string; attribution: string; minZoom: number; maxZoom: number }> = {
     osm: { url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '© OpenStreetMap contributors', minZoom: 1, maxZoom: 19 },
     satellite: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attribution: '© Esri, Maxar, Earthstar Geographics', minZoom: 0, maxZoom: 19 },
@@ -75,177 +60,799 @@ const BASE_LAYER_CONFIGS: Record<string, { url: string; attribution: string; min
     natgeo: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}', attribution: '© National Geographic, Esri', minZoom: 3, maxZoom: 19 },
 };
 
-// Controller para trocar mapa base
-const BaseLayerController = ({ baseLayer }: { baseLayer: string }) => {
-    const map = useMap();
-    const tileLayerRef = useRef<L.TileLayer | null>(null);
+// Detecta se o GeoJSON precisa ser reprojetado
+const detectNeedsReproject = (geojson: any): boolean => {
+    const name: string = geojson?.crs?.properties?.name ?? '';
+    if (name.includes('CRS84') || name.includes('4326')) return false;
+    if (name.includes('31982')) return true;
+    return false;
+};
+
+
+
+// Estilos para features — fill com 33% de opacidade (igual à legenda: color + '55')
+const getFeatureStyle = (color: string, geometryType?: string): Style => {
+    if (geometryType === 'line') {
+        return new Style({
+            stroke: new Stroke({ color, width: 2 }),
+        });
+    } else if (geometryType === 'point') {
+        return new Style({
+            image: new CircleStyle({
+                radius: 6,
+                fill: new Fill({ color: color + '55' }),
+                stroke: new Stroke({ color, width: 2 }),
+            }),
+        });
+    } else {
+        return new Style({
+            stroke: new Stroke({ color, width: 2 }),
+            fill: new Fill({ color: color + '55' }),
+        });
+    }
+};
+
+// ─── Drawing engine ──────────────────────────────────────────────────────────
+type DrawTool = 'cursor' | 'point' | 'line' | 'polygon' | 'circle';
+
+class DrawingEngine {
+    private vectorSource = new VectorSource();
+    readonly vectorLayer: VectorLayer<VectorSource>;
+    private drawInteraction: Draw | null = null;
+    private modifyInteraction: Modify;
+    private snapInteraction: Snap;
+    private selectInteraction: Select;
+    private keyHandler: ((e: KeyboardEvent) => void) | null = null;
+    private map: OLMap;
+
+    constructor(map: OLMap) {
+        this.map = map;
+        this.vectorLayer = new VectorLayer({
+            source: this.vectorSource,
+            zIndex: 50,
+            style: (feature) => {
+                const type = feature.getGeometry()?.getType();
+                const color = '#007AFF';
+                if (type === 'Point') return new Style({
+                    image: new CircleStyle({ radius: 6, fill: new Fill({ color }), stroke: new Stroke({ color: '#fff', width: 2 }) }),
+                });
+                if (type === 'LineString') return new Style({ stroke: new Stroke({ color, width: 2.5 }) });
+                return new Style({ stroke: new Stroke({ color, width: 2 }), fill: new Fill({ color: color + '33' }) });
+            },
+        });
+        this.map.addLayer(this.vectorLayer);
+
+        this.modifyInteraction = new Modify({ source: this.vectorSource });
+        this.snapInteraction = new Snap({ source: this.vectorSource });
+        this.selectInteraction = new Select({
+            layers: (l) => l === this.vectorLayer,
+            style: (feature) => {
+                const type = feature.getGeometry()?.getType();
+                const color = '#007AFF';
+                if (type === 'Point') return [
+                    new Style({ image: new CircleStyle({ radius: 10, fill: new Fill({ color: '#fff' }) }) }),
+                    new Style({ image: new CircleStyle({ radius: 7, fill: new Fill({ color }), stroke: new Stroke({ color: '#fff', width: 2 }) }) }),
+                ];
+                if (type === 'LineString') return [
+                    new Style({ stroke: new Stroke({ color: '#fff', width: 5 }) }),
+                    new Style({ stroke: new Stroke({ color, width: 3 }) }),
+                ];
+                return [
+                    new Style({ stroke: new Stroke({ color: '#fff', width: 4 }) }),
+                    new Style({ stroke: new Stroke({ color, width: 2.5 }), fill: new Fill({ color: color + '55' }) }),
+                ];
+            },
+        });
+        this.map.addInteraction(this.modifyInteraction);
+        this.map.addInteraction(this.snapInteraction);
+        this.map.addInteraction(this.selectInteraction);
+
+        this.keyHandler = (e: KeyboardEvent) => {
+            if ((e.key === 'Delete' || e.key === 'Backspace') && document.activeElement === document.body) {
+                this.deleteSelected();
+            }
+            if (e.key === 'Escape') this.setTool('cursor');
+        };
+        document.addEventListener('keydown', this.keyHandler);
+    }
+
+    setTool(tool: DrawTool) {
+        if (this.drawInteraction) {
+            this.map.removeInteraction(this.drawInteraction);
+            this.drawInteraction = null;
+        }
+        if (tool !== 'cursor') {
+            const typeMap: Record<DrawTool, string> = {
+                cursor: '', point: 'Point', line: 'LineString', polygon: 'Polygon', circle: 'Circle',
+            };
+            this.drawInteraction = new Draw({ source: this.vectorSource, type: typeMap[tool] as any });
+            this.map.addInteraction(this.drawInteraction);
+        }
+        this.map.getTargetElement().style.cursor = tool === 'cursor' ? '' : 'crosshair';
+    }
+
+    deleteSelected() {
+        const features = this.selectInteraction.getFeatures();
+        features.forEach(f => this.vectorSource.removeFeature(f));
+        features.clear();
+    }
+
+    clearAll() {
+        this.selectInteraction.getFeatures().clear();
+        this.vectorSource.clear();
+    }
+
+    destroy() {
+        if (this.drawInteraction) this.map.removeInteraction(this.drawInteraction);
+        this.map.removeInteraction(this.modifyInteraction);
+        this.map.removeInteraction(this.snapInteraction);
+        this.map.removeInteraction(this.selectInteraction);
+        this.map.removeLayer(this.vectorLayer);
+        if (this.keyHandler) document.removeEventListener('keydown', this.keyHandler);
+    }
+}
+
+// ─── Drawing Toolbar UI ───────────────────────────────────────────────────────
+const _sfDraw = "-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif";
+
+const DrawingToolbar = ({ map }: { map: OLMap | null }) => {
+    const engineRef = useRef<DrawingEngine | null>(null);
+    const [activeTool, setActiveTool] = useState<DrawTool>('cursor');
+    const [hasFeatures, setHasFeatures] = useState(false);
+    const [rotation, setRotation] = useState(0);
+    const [isFullscreen, setIsFullscreen] = useState(false);
 
     useEffect(() => {
-        // Remove apenas a camada que controlamos (sem iterar durante remoção)
-        if (tileLayerRef.current) {
-            map.removeLayer(tileLayerRef.current);
-            tileLayerRef.current = null;
+        if (!map) return;
+        const engine = new DrawingEngine(map);
+        engineRef.current = engine;
+
+        const onFeaturesChange = () =>
+            setHasFeatures(engine.vectorLayer.getSource()!.getFeatures().length > 0);
+        engine.vectorLayer.getSource()!.on('addfeature', onFeaturesChange);
+        engine.vectorLayer.getSource()!.on('removefeature', onFeaturesChange);
+        engine.vectorLayer.getSource()!.on('clear', onFeaturesChange);
+
+        const view = map.getView();
+        const onRotChange = () => setRotation(view.getRotation());
+        view.on('change:rotation', onRotChange);
+
+        const onFsChange = () => setIsFullscreen(!!document.fullscreenElement);
+        document.addEventListener('fullscreenchange', onFsChange);
+
+        return () => {
+            engine.destroy();
+            engineRef.current = null;
+            view.un('change:rotation', onRotChange);
+            document.removeEventListener('fullscreenchange', onFsChange);
+        };
+    }, [map]);
+
+    const handleTool = (tool: DrawTool) => { setActiveTool(tool); engineRef.current?.setTool(tool); };
+    const handleDelete = () => engineRef.current?.deleteSelected();
+    const handleClear = () => { engineRef.current?.clearAll(); setHasFeatures(false); };
+    const handleZoomIn = () => { if (!map) return; const v = map.getView(); v.animate({ zoom: (v.getZoom() ?? 10) + 1, duration: 200 }); };
+    const handleZoomOut = () => { if (!map) return; const v = map.getView(); v.animate({ zoom: (v.getZoom() ?? 10) - 1, duration: 200 }); };
+    const handleHome = () => { if (!map) return; map.getView().animate({ center: fromLonLat([-49.227255, -25.456668]), zoom: 19, rotation: 0, duration: 500 }); };
+    const handleResetNorth = () => { if (!map) return; map.getView().animate({ rotation: 0, duration: 300 }); };
+    const handleMyLocation = () => {
+        if (!map || !navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition((pos) => {
+            map.getView().animate({ center: fromLonLat([pos.coords.longitude, pos.coords.latitude]), zoom: 17, duration: 500 });
+        });
+    };
+    const handleFullscreen = () => {
+        const el = (map?.getTargetElement()?.closest('.relative') as Element | null) ?? document.documentElement;
+        if (!document.fullscreenElement) el.requestFullscreen?.();
+        else document.exitFullscreen?.();
+    };
+
+    const glass: React.CSSProperties = {
+        background: 'rgba(255,255,255,0.82)',
+        backdropFilter: 'blur(24px) saturate(180%)',
+        WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+        border: '1px solid rgba(255,255,255,0.6)',
+        borderRadius: '16px',
+        boxShadow: '0 4px 24px rgba(0,0,0,0.13),0 1px 4px rgba(0,0,0,0.07)',
+        display: 'flex',
+        flexDirection: 'column',
+    };
+
+    const btn = (opts: { active?: boolean; color?: string; br: string; disabled?: boolean }): React.CSSProperties => ({
+        width: '36px', height: '36px', border: 'none', padding: 0,
+        background: opts.active ? 'rgba(0,122,255,0.12)' : 'transparent',
+        color: opts.active ? '#007AFF' : (opts.color ?? '#3c3c43'),
+        cursor: opts.disabled ? 'default' : 'pointer',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        transition: 'background 0.15s, color 0.15s',
+        fontFamily: _sfDraw,
+        borderRadius: opts.br,
+        opacity: opts.disabled ? 0.45 : 1,
+        flexShrink: 0,
+    });
+
+    const T = '14px 14px 4px 4px';
+    const M = '4px';
+    const B = '4px 4px 14px 14px';
+
+    const TOOLS: { id: DrawTool; label: string; icon: React.ReactNode }[] = [
+        {
+            id: 'cursor', label: 'Selecionar', icon: (
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <path d="M3 1.5l10 5.5-4.5 1L6 13.5 3 1.5z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" fill="none" />
+                </svg>
+            )
+        },
+        {
+            id: 'point', label: 'Ponto', icon: (
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <circle cx="8" cy="7" r="3" stroke="currentColor" strokeWidth="1.5" />
+                    <line x1="8" y1="10" x2="8" y2="14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+            )
+        },
+        {
+            id: 'line', label: 'Linha', icon: (
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <polyline points="2,13 6,7 10,10 14,3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+            )
+        },
+        {
+            id: 'polygon', label: 'Polígono', icon: (
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <polygon points="8,2 14,6 12,13 4,13 2,6" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinejoin="round" />
+                </svg>
+            )
+        },
+        {
+            id: 'circle', label: 'Círculo', icon: (
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+            )
+        },
+    ];
+
+    return (
+        <div style={{ position: 'absolute', left: '10px', top: '10px', zIndex: 1000, display: 'flex', flexDirection: 'column', gap: '6px', pointerEvents: 'auto' }}>
+
+            {/* ── Controles do mapa ── */}
+            <div style={glass}>
+                <button title="Ampliar" onClick={handleZoomIn} style={btn({ br: T })}>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><line x1="8" y1="3" x2="8" y2="13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /><line x1="3" y1="8" x2="13" y2="8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                </button>
+                <button title="Reduzir" onClick={handleZoomOut} style={btn({ br: M })}>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><line x1="3" y1="8" x2="13" y2="8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                </button>
+                <button title="Vista inicial" onClick={handleHome} style={btn({ br: M })}>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 8L8 2l6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none" /><path d="M4 6v6a1 1 0 001 1h2v-3h2v3h2a1 1 0 001-1V6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg>
+                </button>
+                <button title="Minha localização" onClick={handleMyLocation} style={btn({ br: M })}>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="3" stroke="currentColor" strokeWidth="1.5" /><line x1="8" y1="1" x2="8" y2="3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /><line x1="8" y1="12.5" x2="8" y2="15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /><line x1="1" y1="8" x2="3.5" y2="8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /><line x1="12.5" y1="8" x2="15" y2="8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+                </button>
+                <button title={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'} onClick={handleFullscreen} style={btn({ br: M })}>
+                    {isFullscreen
+                        ? <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                        : <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    }
+                </button>
+                <button
+                    title={rotation !== 0 ? 'Alinhar ao norte' : 'Norte'}
+                    onClick={handleResetNorth}
+                    style={btn({ br: B })}
+                >
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" style={{ transform: `rotate(${-rotation}rad)`, transition: 'transform 0.2s' }}>
+                        <path d="M10 2 L12 10 L10 8.5 L8 10 Z" fill="currentColor" />
+                        <path d="M10 18 L12 10 L10 11.5 L8 10 Z" fill="currentColor" opacity="0.35" />
+                    </svg>
+                </button>
+            </div>
+
+            {/* ── Ferramentas de desenho ── */}
+            <div style={glass}>
+                {TOOLS.map((tool, i) => (
+                    <button
+                        key={tool.id}
+                        title={tool.label}
+                        onClick={() => handleTool(tool.id)}
+                        style={btn({ active: activeTool === tool.id, br: i === 0 ? T : i === TOOLS.length - 1 ? B : M })}
+                    >
+                        {tool.icon}
+                    </button>
+                ))}
+            </div>
+
+            {/* ── Ações ── */}
+            <div style={glass}>
+                <button title="Deletar selecionado" onClick={handleDelete} style={btn({ color: '#FF3B30', br: T })}>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 5h10M6 5V3.5a.5.5 0 01.5-.5h3a.5.5 0 01.5.5V5M6.5 8v4M9.5 8v4M4 5l.7 7.1A1 1 0 005.7 13h4.6a1 1 0 001-.9L12 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </button>
+                <button title="Limpar tudo" onClick={() => { if (hasFeatures) handleClear(); }} style={btn({ br: B, disabled: !hasFeatures })}>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 13h12M3.5 13l2-5.5L8 9l2.5-7 2 5.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </button>
+            </div>
+        </div>
+    );
+};
+
+
+// ─── Componentes do mapa ──────────────────────────────────────────────────────
+
+// Controller para trocar mapa base
+const BaseLayerController = ({ baseLayer, map }: { baseLayer: string; map: OLMap | null }) => {
+    const baseLayerRef = useRef<TileLayer<XYZ> | null>(null);
+
+    useEffect(() => {
+        if (!map) return;
+
+        if (baseLayerRef.current) {
+            map.removeLayer(baseLayerRef.current);
+            baseLayerRef.current = null;
         }
 
         const cfg = BASE_LAYER_CONFIGS[baseLayer];
         if (cfg) {
-            map.setMinZoom(cfg.minZoom);
-            // sem attribution: gerenciado manualmente via div externo
-            // maxNativeZoom: tile server só tem até cfg.maxZoom, mas o mapa pode ir além (upscale)
-            tileLayerRef.current = L.tileLayer(cfg.url, { minZoom: cfg.minZoom, maxNativeZoom: cfg.maxZoom, maxZoom: 23, zIndex: 1 }).addTo(map);
-            tileLayerRef.current.bringToBack();
-            const z = map.getZoom();
-            if (z < cfg.minZoom) map.setZoom(cfg.minZoom);
+            const tileLayer = new TileLayer({
+                source: new XYZ({
+                    url: cfg.url.replace('{s}', 'a'),
+                    attributions: cfg.attribution,
+                    minZoom: cfg.minZoom,
+                    maxZoom: cfg.maxZoom,
+                }),
+            });
+            baseLayerRef.current = tileLayer;
+            map.getLayers().insertAt(0, tileLayer);
+            map.getView().setMinZoom(cfg.minZoom);
+            const currentZoom = map.getView().getZoom() || 0;
+            if (currentZoom < cfg.minZoom) map.getView().setZoom(cfg.minZoom);
         }
     }, [baseLayer, map]);
 
     return null;
 };
 
-// Camada GeoJSON carregada de /Produtos/<file>, reprojetada de SIRGAS2000 UTM para WGS84
-const GeoJSONLayer = ({ layer, visible }: { layer: LayerConfig; visible: boolean }) => {
-    const map = useMap();
-    const leafletLayer = useRef<L.GeoJSON | null>(null);
-    const visibleRef = useRef(visible);
+// Camada GeoJSON
+const GeoJSONLayer = ({ layer, visible, map }: { layer: LayerConfig; visible: boolean; map: OLMap | null }) => {
+    const vectorLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
+    const popupOverlayRef = useRef<Overlay | null>(null);
+    const selectedFeatureRef = useRef<any>(null);
 
+    // Cria overlay com popup estilo Apple
     useEffect(() => {
-        visibleRef.current = visible;
-    }, [visible]);
+        if (!map) return;
 
-    // Carrega o arquivo apenas uma vez
+        // Container externo (popup + seta)
+        const wrapper = document.createElement('div');
+        wrapper.style.cssText = 'position:relative;pointer-events:auto;filter:drop-shadow(0 8px 32px rgba(0,0,0,0.18)) drop-shadow(0 2px 8px rgba(0,0,0,0.10));';
+
+        // Card glassmorphism
+        const card = document.createElement('div');
+        card.id = `popup-card-${layer.id}`;
+        card.style.cssText = [
+            'min-width:190px',
+            'max-width:300px',
+            'background:rgba(255,255,255,0.88)',
+            'backdrop-filter:blur(28px) saturate(200%)',
+            '-webkit-backdrop-filter:blur(28px) saturate(200%)',
+            'border:1px solid rgba(255,255,255,0.6)',
+            'border-radius:16px',
+            'overflow:hidden',
+            `font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,sans-serif`,
+            'display:none',
+        ].join(';');
+
+        // Seta para baixo (aponta pro ponto clicado)
+        const arrow = document.createElement('div');
+        arrow.style.cssText = [
+            'width:0',
+            'height:0',
+            'border-left:9px solid transparent',
+            'border-right:9px solid transparent',
+            'border-top:10px solid rgba(255,255,255,0.88)',
+            'margin:0 auto',
+            'display:none',
+        ].join(';');
+
+        wrapper.appendChild(card);
+        wrapper.appendChild(arrow);
+
+        const overlay = new Overlay({
+            element: wrapper,
+            positioning: 'bottom-center',
+            offset: [0, -4],
+            stopEvent: true,
+            autoPan: { animation: { duration: 200 } },
+        });
+        popupOverlayRef.current = overlay;
+        map.addOverlay(overlay);
+
+        const closeThisPopup = () => {
+            overlay.setPosition(undefined);
+            card.style.display = 'none';
+            arrow.style.display = 'none';
+            // Limpa seleção
+            selectedFeatureRef.current = null;
+            vectorLayerRef.current?.changed();
+        };
+
+        // Fechar ao clicar no X
+        wrapper.addEventListener('click', (e) => {
+            if ((e.target as HTMLElement).dataset.close) closeThisPopup();
+        });
+
+        // Fechar quando outro popup abrir
+        const mapEl = map.getTargetElement();
+        const onOtherPopup = (e: Event) => {
+            if ((e as CustomEvent).detail !== layer.id) {
+                closeThisPopup();
+                selectedFeatureRef.current = null;
+                vectorLayerRef.current?.changed();
+            }
+        };
+        mapEl.addEventListener('geojson-popup-open', onOtherPopup);
+
+        return () => {
+            if (map) map.removeOverlay(overlay);
+            mapEl.removeEventListener('geojson-popup-open', onOtherPopup);
+        };
+
+    }, [map, layer.id]);
+
+    // Carrega o arquivo
     useEffect(() => {
+        if (!map) return;
         let cancelled = false;
 
         fetch(`${import.meta.env.BASE_URL}Produtos/${encodeURIComponent(layer.file)}`)
             .then(r => { if (!r.ok) throw new Error('not found'); return r.json(); })
             .then(data => {
                 if (cancelled) return;
-                const reprojected = detectNeedsReproject(data) ? reprojectGeoJSON(data) : data;
-                const geoLayer = L.geoJSON(reprojected, {
-                    style: { color: layer.color, weight: 2, fillOpacity: 0.3, fillColor: layer.color },
-                    onEachFeature: (feature, l) => {
-                        if (!feature.properties) return;
-                        const entries = Object.entries(feature.properties).filter(
-                            ([, v]) => v !== null && v !== undefined && v !== '' && String(v).toLowerCase() !== 'null'
-                        );
-                        if (entries.length === 0) return;
-                        // Mapa de sufixo de unidade por nome de campo (case-insensitive)
-                        const UNITS: Record<string, string> = {
-                            area: ' m²',
-                            comprimento: ' m',
-                            length: ' m',
-                            perimetro: ' m',
-                            perimeter: ' m',
-                            extensao: ' m',
-                            altura: ' m',
-                            height: ' m',
-                            largura: ' m',
-                            width: ' m',
-                        };
-                        const getUnit = (key: string) => UNITS[key.toLowerCase()] ?? '';
-                        const rows = entries.map(([k, v]) =>
-                            `<tr>
-                                <td style="padding:4px 10px 4px 0;color:#6b7280;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;vertical-align:top">${k}</td>
-                                <td style="padding:4px 0;color:#111827;font-size:12px;line-height:1.4">${v}${getUnit(k)}</td>
-                            </tr>`
-                        ).join('');
-                        const html =
-                            `<div style="min-width:180px;max-width:280px;font-family:system-ui,-apple-system,sans-serif">
-                                <div style="height:4px;border-radius:2px 2px 0 0;margin:-8px -14px 10px;background:${layer.color}"></div>
-                                <div style="font-size:13px;font-weight:700;color:#111827;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #f0f0f0">${layer.label}</div>
-                                <table style="border-collapse:collapse;width:100%">${rows}</table>
-                            </div>`;
-                        l.bindPopup(html, { maxWidth: 300 });
-                    },
+                const needsReproject = detectNeedsReproject(data);
+                const dataProjection = needsReproject ? UTM_PROJECTION : GEOGRAPHIC_PROJECTION;
+
+                const format = new GeoJSON();
+                const features = format.readFeatures(data, {
+                    dataProjection,
+                    featureProjection: DEFAULT_PROJECTION,
                 });
-                leafletLayer.current = geoLayer;
-                if (visibleRef.current) geoLayer.addTo(map);
+
+                const source = new VectorSource({ features });
+                const vectorLayer = new VectorLayer({
+                    source,
+                    style: (feature) => {
+                        const geometryType = feature.getGeometry()?.getType();
+                        let type: 'polygon' | 'line' | 'point' = 'polygon';
+                        if (geometryType === 'LineString' || geometryType === 'MultiLineString') type = 'line';
+                        else if (geometryType === 'Point' || geometryType === 'MultiPoint') type = 'point';
+                        // Destaque na feature selecionada — estilo Apple: fill visível + halo branco
+                        const isSelected = feature === selectedFeatureRef.current;
+                        if (isSelected) {
+                            if (type === 'line') {
+                                return [
+                                    new Style({ stroke: new Stroke({ color: '#ffffff', width: 6 }) }),
+                                    new Style({ stroke: new Stroke({ color: layer.color, width: 3.5 }) }),
+                                ];
+                            } else if (type === 'point') {
+                                return [
+                                    new Style({
+                                        image: new CircleStyle({
+                                            radius: 11,
+                                            fill: new Fill({ color: '#ffffff99' }),
+                                            stroke: new Stroke({ color: '#ffffff', width: 0 }),
+                                        }),
+                                    }),
+                                    new Style({
+                                        image: new CircleStyle({
+                                            radius: 8,
+                                            fill: new Fill({ color: layer.color }),
+                                            stroke: new Stroke({ color: '#ffffff', width: 2 }),
+                                        }),
+                                    }),
+                                ];
+                            } else {
+                                return [
+                                    new Style({ stroke: new Stroke({ color: '#ffffff', width: 5 }) }),
+                                    new Style({
+                                        stroke: new Stroke({ color: layer.color, width: 2.5 }),
+                                        fill: new Fill({ color: layer.color + '66' }),
+                                    }),
+                                ];
+                            }
+                        }
+                        return getFeatureStyle(layer.color, type);
+                    },
+                    visible,
+                });
+
+                map.addLayer(vectorLayer);
+                vectorLayerRef.current = vectorLayer;
             })
             .catch(() => { /* arquivo ainda não existe */ });
 
         return () => {
             cancelled = true;
-            if (leafletLayer.current) map.removeLayer(leafletLayer.current);
+            if (vectorLayerRef.current && map) map.removeLayer(vectorLayerRef.current);
         };
-    }, [layer.file, layer.color, map]);
+    }, [layer.file, layer.color, layer.label, map]);
 
-    // Controla visibilidade sem recarregar
+    // Listener de clique no mapa para este layer
     useEffect(() => {
-        if (!leafletLayer.current) return;
-        if (visible) leafletLayer.current.addTo(map);
-        else map.removeLayer(leafletLayer.current);
-    }, [visible, map]);
+        if (!map) return;
+
+        const UNITS: Record<string, string> = {
+            area: ' m²', comprimento: ' m', length: ' m',
+            perimetro: ' m', perimeter: ' m', extensao: ' m',
+            altura: ' m', height: ' m', largura: ' m', width: ' m',
+        };
+        const getUnit = (key: string) => UNITS[key.toLowerCase()] ?? '';
+
+        const handleClick = (evt: any) => {
+            if (!vectorLayerRef.current || !popupOverlayRef.current) return;
+            const overlay = popupOverlayRef.current;
+            const wrapper = overlay.getElement() as HTMLDivElement;
+            const card = wrapper.querySelector(`#popup-card-${layer.id}`) as HTMLDivElement;
+            const arrow = wrapper.children[1] as HTMLDivElement;
+
+            const feature = map.forEachFeatureAtPixel(
+                evt.pixel,
+                (feat) => feat,
+                { layerFilter: (l) => l === vectorLayerRef.current }
+            );
+
+            if (feature) {
+                const props = feature.getProperties();
+                const entries = Object.entries(props).filter(
+                    ([k, v]) => v !== null && v !== undefined && v !== ''
+                        && String(v).toLowerCase() !== 'null'
+                        && !['geometry', 'layer', 'style', 'feature'].includes(k)
+                );
+                if (entries.length === 0) return;
+
+                const rows = entries.map(([k, v]) => `
+                    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0;border-bottom:1px solid rgba(0,0,0,0.05)">
+                        <span style="font-size:11px;font-weight:600;color:#8e8e93;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;flex-shrink:0">${k}</span>
+                        <span style="font-size:12px;font-weight:500;color:#1c1c1e;text-align:right;word-break:break-word">${v}${getUnit(k)}</span>
+                    </div>`).join('');
+
+                card.innerHTML = `
+                    <div style="height:3px;background:${layer.color};border-radius:16px 16px 0 0"></div>
+                    <div style="padding:12px 14px 10px">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                            <span style="font-size:13px;font-weight:700;color:#1c1c1e;letter-spacing:-.01em">${layer.label}</span>
+                            <button data-close="1" style="background:rgba(120,120,128,0.16);border:none;border-radius:50%;width:20px;height:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;font-size:12px;color:#636366;line-height:1">✕</button>
+                        </div>
+                        <div style="display:flex;flex-direction:column">${rows}</div>
+                    </div>`;
+
+                card.style.display = 'block';
+                arrow.style.display = 'block';
+                arrow.style.borderTopColor = layer.color;
+
+                // Avisa outros layers para fechar seus popups
+                map.getTargetElement().dispatchEvent(
+                    new CustomEvent('geojson-popup-open', { detail: layer.id })
+                );
+
+                // Marca feature selecionada e redesenha
+                selectedFeatureRef.current = feature;
+                vectorLayerRef.current?.changed();
+
+                const geom = feature.getGeometry();
+                if (geom) overlay.setPosition(evt.coordinate);
+            } else {
+                // Clicou no vazio — limpa seleção deste layer
+                selectedFeatureRef.current = null;
+                vectorLayerRef.current?.changed();
+            }
+        };
+
+        // Cursor pointer ao passar sobre feature
+        const handlePointerMove = (evt: any) => {
+            if (!vectorLayerRef.current) return;
+            const hit = map.hasFeatureAtPixel(evt.pixel, {
+                layerFilter: (l) => l === vectorLayerRef.current,
+            });
+            map.getTargetElement().style.cursor = hit ? 'pointer' : '';
+        };
+
+        map.on('singleclick', handleClick);
+        map.on('pointermove', handlePointerMove);
+        return () => {
+            map.un('singleclick', handleClick);
+            map.un('pointermove', handlePointerMove);
+        };
+    }, [map, layer.id, layer.color, layer.label]);
+
+    // Controla visibilidade
+    useEffect(() => {
+        if (vectorLayerRef.current) vectorLayerRef.current.setVisible(visible);
+        // Esconde popup se camada ficar invisível
+        if (!visible && popupOverlayRef.current) {
+            popupOverlayRef.current.setPosition(undefined);
+            const wrapper = popupOverlayRef.current.getElement() as HTMLDivElement | null;
+            if (wrapper) {
+                const card = wrapper.querySelector(`#popup-card-${layer.id}`) as HTMLDivElement | null;
+                const arrow = wrapper.children[1] as HTMLDivElement | null;
+                if (card) card.style.display = 'none';
+                if (arrow) arrow.style.display = 'none';
+            }
+        }
+    }, [visible, layer.id]);
 
     return null;
 };
 
-interface MapProps {
-    baseLayer: string;
-    layers: LayerConfig[];
-    layerVisibility: Record<string, boolean>;
-    legendVisible?: boolean;
-    downloadVisible?: boolean;
-    attrVisible?: boolean;
-    sidebarOpen?: boolean;
-    footerHidden?: boolean;
-}
+// Camada de tiles XYZ
+const TileLayerComp = ({ layer, visible, map }: { layer: LayerConfig; visible: boolean; map: OLMap | null }) => {
+    const tileLayerRef = useRef<TileLayer<XYZ> | null>(null);
+
+    useEffect(() => {
+        if (!map || !layer.tileUrl) return;
+        const tileLayer = new TileLayer({
+            source: new XYZ({
+                url: layer.tileUrl,
+                minZoom: layer.minZoom ?? 16,
+                maxZoom: layer.maxZoom ?? 21,
+            }),
+            opacity: layer.opacity ?? 0.85,
+            visible: visible,
+        });
+        tileLayerRef.current = tileLayer;
+        map.addLayer(tileLayer);
+
+        return () => {
+            if (tileLayerRef.current && map) map.removeLayer(tileLayerRef.current);
+        };
+    }, [layer.tileUrl, layer.opacity, layer.minZoom, layer.maxZoom, map]);
+
+    useEffect(() => {
+        if (tileLayerRef.current) tileLayerRef.current.setVisible(visible);
+    }, [visible]);
+
+    return null;
+};
+
+// Camada raster GeoTIFF (WebGL nativo do OpenLayers)
+const GeoTIFFLayer = ({ layer, visible, map, onLoadingChange }: { layer: LayerConfig; visible: boolean; map: OLMap | null; onLoadingChange?: (msg: string | null) => void }) => {
+    const rasterLayerRef = useRef<WebGLTileLayer | null>(null);
+
+    useEffect(() => {
+        if (!map || (!layer.url && !layer.file)) return;
+        let cancelled = false;
+
+        const src = (layer.file
+            ? `${import.meta.env.BASE_URL}Produtos/${encodeURIComponent(layer.file)}`
+            : null) ?? layer.url!;
+
+        onLoadingChange?.('⏳ Carregando ortofoto…');
+
+        const source = new GeoTIFFSource({
+            sources: [{ url: src }],
+            convertToRGB: true,
+        });
+
+        const rasterLayer = new WebGLTileLayer({
+            source,
+            opacity: layer.opacity ?? 0.85,
+            visible,
+        });
+
+        // Limpa o aviso após o primeiro render
+        rasterLayer.once('postrender', () => {
+            if (!cancelled) onLoadingChange?.(null);
+        });
+
+        // Erro de tile
+        source.on('tileloaderror', () => {
+            if (!cancelled) onLoadingChange?.('❌ Erro ao carregar ortofoto');
+        });
+
+        rasterLayerRef.current = rasterLayer;
+        map.addLayer(rasterLayer);
+
+        return () => {
+            cancelled = true;
+            if (rasterLayerRef.current && map) {
+                map.removeLayer(rasterLayerRef.current);
+                rasterLayerRef.current.dispose();
+                rasterLayerRef.current = null;
+            }
+            onLoadingChange?.(null);
+        };
+    }, [layer.url, layer.file, layer.opacity, layer.id, map, onLoadingChange]);
+
+    useEffect(() => {
+        if (rasterLayerRef.current) rasterLayerRef.current.setVisible(visible);
+    }, [visible]);
+
+    return null;
+};
 
 // ─── Scale bar ────────────────────────────────────────────────────────────────
-const ScaleControl = () => {
-    const map = useMap();
-    useEffect(() => {
-        const ctrl = L.control.scale({ imperial: false, position: 'bottomleft' });
-        ctrl.addTo(map);
-        return () => { ctrl.remove(); };
-    }, [map]);
-    return null;
-};
+const ScaleControlComponent = ({ map }: { map: OLMap | null }) => {
+    const [scaleInfo, setScaleInfo] = useState<{ px: number; label: string } | null>(null);
 
-// ─── Geoman draw/select toolbar ───────────────────────────────────────────────
-const GeomanControls = () => {
-    const map = useMap();
     useEffect(() => {
-        if (!(map as any).pm) return;
-        (map as any).pm.addControls({
-            position: 'topleft',
-            drawMarker: true,
-            drawPolyline: true,
-            drawPolygon: true,
-            drawCircle: true,
-            drawRectangle: true,
-            editMode: true,
-            dragMode: true,
-            cutPolygon: false,
-            removalMode: true,
-            rotateMode: false,
-        });
-        (map as any).pm.setLang('pt_br');
-        return () => { (map as any).pm.removeControls(); };
+        if (!map) return;
+
+        const BAR_PX = 100;
+
+        const update = () => {
+            const view = map.getView();
+            const res = view.getResolution();
+            if (!res) return;
+            const meters = res * BAR_PX;
+            const STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
+            const step = [...STEPS].reverse().find(s => s <= meters) ?? STEPS[0];
+            const label = step >= 1000 ? `${step / 1000} km` : `${step} m`;
+            setScaleInfo({ px: BAR_PX, label });
+        };
+
+        map.getView().on('change:resolution', update);
+        map.getView().on('change:center', update);
+        update();
+
+        return () => {
+            map.getView().un('change:resolution', update);
+            map.getView().un('change:center', update);
+        };
     }, [map]);
-    return null;
+
+    if (!scaleInfo) return null;
+
+    return (
+        <div style={{
+            position: 'absolute', bottom: '28px', left: '10px',
+            zIndex: 1000, pointerEvents: 'none',
+            fontFamily: "-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif",
+            fontSize: '11px', fontWeight: 500,
+            color: '#1c1c1e',
+        }}>
+            <div style={{
+                background: 'rgba(255,255,255,0.78)',
+                backdropFilter: 'blur(16px) saturate(180%)',
+                WebkitBackdropFilter: 'blur(16px) saturate(180%)',
+                border: '1px solid rgba(255,255,255,0.6)',
+                borderRadius: '8px',
+                padding: '4px 8px 5px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.10)',
+                display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '3px',
+            }}>
+                <span>{scaleInfo.label}</span>
+                {/* barra */}
+                <div style={{ width: '100px', height: '4px', borderRadius: '2px', background: '#1c1c1e' }} />
+            </div>
+        </div>
+    );
 };
 
 // ─── Coordenadas do cursor ────────────────────────────────────────────────────
 const _sf = "-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif";
 const _mono = "'SF Mono','Fira Mono',monospace";
 
-/** Ouve mousemove/mouseout do mapa e repassa para callbacks — sem UI própria */
-const CoordsListener = ({ onMove, onOut }: {
-    onMove: (lat: number, lng: number) => void;
-    onOut: () => void;
-}) => {
-    const map = useMap();
+const CoordsListener = ({ map, onMove, onOut }: { map: OLMap | null; onMove: (lat: number, lng: number) => void; onOut: () => void }) => {
     useEffect(() => {
-        const handleMove = (e: L.LeafletMouseEvent) => onMove(e.latlng.lat, e.latlng.lng);
+        if (!map) return;
+        const handleMove = (event: any) => {
+            const coords = map.getCoordinateFromPixel(event.pixel);
+            if (coords) {
+                const [lon, lat] = transform(coords, DEFAULT_PROJECTION, GEOGRAPHIC_PROJECTION);
+                onMove(lat, lon);
+            }
+        };
         const handleOut = () => onOut();
-        map.on('mousemove', handleMove);
-        map.on('mouseout', handleOut);
-        return () => { map.off('mousemove', handleMove); map.off('mouseout', handleOut); };
+        map.on('pointermove', handleMove);
+        (map as any).on('pointerleave', handleOut);
+        return () => {
+            map.un('pointermove', handleMove);
+            (map as any).un('pointerleave', handleOut);
+        };
     }, [map, onMove, onOut]);
     return null;
 };
 
-/** Painel visual de coordenadas — fora do MapContainer, com collapse para direita */
+// Painel visual de coordenadas
 const CoordsPanel = ({ coords, collapsed, onToggle, hidden }: {
     coords: { lat: number; lng: number } | null;
     collapsed: boolean;
@@ -266,7 +873,6 @@ const CoordsPanel = ({ coords, collapsed, onToggle, hidden }: {
             transition: 'transform 0.25s ease',
             pointerEvents: 'auto',
         }}>
-            {/* Aba de toggle — sempre visível */}
             <button onClick={onToggle} style={{
                 width: '26px', flexShrink: 0,
                 background: 'rgba(255,255,255,0.97)',
@@ -286,7 +892,6 @@ const CoordsPanel = ({ coords, collapsed, onToggle, hidden }: {
                     }
                 </svg>
             </button>
-            {/* Conteúdo */}
             <div style={{
                 background: 'rgba(255,255,255,0.97)',
                 backdropFilter: 'blur(20px) saturate(180%)',
@@ -313,67 +918,86 @@ const CoordsPanel = ({ coords, collapsed, onToggle, hidden }: {
     );
 };
 
-// ─── Rosa dos ventos ──────────────────────────────────────────────────────────
-const NorthArrow = () => {
-    const map = useMap();
-    useEffect(() => {
-        const ctrl = new L.Control({ position: 'topleft' });
-        ctrl.onAdd = () => {
-            const div = L.DomUtil.create('div', '') as HTMLDivElement;
-            div.style.cssText = 'background:rgba(255,255,255,0.85);backdrop-filter:blur(8px);border:1px solid rgba(0,0,0,0.1);border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.15);pointer-events:none;';
-            div.innerHTML = `<svg viewBox="0 0 40 40" width="28" height="28" style="display:inline;">
-  <polygon points="20,5 23,19 20,17 17,19" fill="#1a1a1a"/>
-  <polygon points="20,35 23,21 20,23 17,21" fill="#9ca3af"/>
-  <text x="20" y="14" text-anchor="middle" font-size="8" font-weight="700" fill="#1a1a1a" font-family="system-ui,sans-serif">N</text>
-</svg>`;
-            return div;
-        };
-        ctrl.addTo(map);
-        return () => { ctrl.remove(); };
-    }, [map]);
-    return null;
-};
+// ─── Componente principal Map ─────────────────────────────────────────────────
+interface MapProps {
+    baseLayer: string;
+    layers: LayerConfig[];
+    layerVisibility: Record<string, boolean>;
+    legendVisible?: boolean;
+    downloadVisible?: boolean;
+    attrVisible?: boolean;
+    sidebarOpen?: boolean;
+    footerHidden?: boolean;
+}
 
 const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false, attrVisible = false, sidebarOpen = false, footerHidden = true }: MapProps) => {
-    const attribution = BASE_LAYER_CONFIGS[baseLayer]?.attribution ?? '';
+    const mapRef = useRef<HTMLDivElement>(null);
+    const olMapRef = useRef<OLMap | null>(null);
+    const [olMap, setOlMap] = useState<OLMap | null>(null);
     const [rasterLoading, setRasterLoading] = useState<string | null>(null);
-    const isError = rasterLoading?.startsWith('❌');
     const [cursorCoords, setCursorCoords] = useState<{ lat: number; lng: number } | null>(null);
     const [coordsCollapsed, setCoordsCollapsed] = useState(false);
-    const handleCoordsMove = useCallback((lat: number, lng: number) => setCursorCoords({ lat, lng }), []);
-    const handleCoordsOut = useCallback(() => setCursorCoords(null), []);
     const { isMobile } = useBreakpoint();
 
-    // Colapsa painel de coordenadas quando o sidebar abre
+    const attribution = BASE_LAYER_CONFIGS[baseLayer]?.attribution ?? '';
+    const isError = rasterLoading?.startsWith('❌');
+
+    const handleCoordsMove = useCallback((lat: number, lng: number) => setCursorCoords({ lat, lng }), []);
+    const handleCoordsOut = useCallback(() => setCursorCoords(null), []);
+
     useEffect(() => {
         if (sidebarOpen) setCoordsCollapsed(true);
     }, [sidebarOpen]);
+
+    // Inicializa o mapa
+    useEffect(() => {
+        if (!mapRef.current) return;
+
+        const center = fromLonLat([-49.227255, -25.456668]);
+        const olMap = new OLMap({
+            target: mapRef.current,
+            layers: [],
+            view: new View({
+                center: center,
+                zoom: isMobile ? 18 : 19,
+                maxZoom: 23,
+                minZoom: 1,
+                projection: DEFAULT_PROJECTION,
+            }),
+            controls: defaultControls({ zoom: false, attribution: false, rotate: false }),
+        });
+
+        olMapRef.current = olMap;
+        setOlMap(olMap);
+        return () => {
+            if (olMapRef.current) {
+                olMapRef.current.setTarget(undefined);
+                olMapRef.current.dispose();
+                olMapRef.current = null;
+                setOlMap(null);
+            }
+        };
+    }, []);
+
     return (
         <div className={`relative h-full w-full${isMobile && !footerHidden ? ' has-footer' : ''}`}>
-            <MapContainer
-                center={[-25.456668, -49.227255]}
-                zoom={isMobile ? 18 : 19}
-                maxZoom={23}
-                style={{ height: '100%', width: '100%' }}
-                className="z-0"
-                zoomControl={false}
-                attributionControl={false}
-            >
-                <BaseLayerController baseLayer={baseLayer} />
-                {layers.map(layer => (
-                    layer.type === 'tiles'
-                        ? <TileLayerComp key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} />
-                        : layer.type === 'raster'
-                            ? <GeoTIFFLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} onLoadingChange={setRasterLoading} />
-                            : <GeoJSONLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} />
-                ))}
-                <ScaleControl />
-                <GeomanControls />
-                {!isMobile && <CoordsListener onMove={handleCoordsMove} onOut={handleCoordsOut} />}
-                <ZoomControl />
-                <NorthArrow />
-            </MapContainer>
+            <div ref={mapRef} style={{ height: '100%', width: '100%' }} className="z-0" />
+
+            <BaseLayerController baseLayer={baseLayer} map={olMap} />
+            <ScaleControlComponent map={olMap} />
+            <DrawingToolbar map={olMap} />
+            {!isMobile && <CoordsListener map={olMap} onMove={handleCoordsMove} onOut={handleCoordsOut} />}
+
+            {layers.map(layer => (
+                layer.type === 'tiles'
+                    ? <TileLayerComp key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} />
+                    : layer.type === 'raster'
+                        ? <GeoTIFFLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} onLoadingChange={setRasterLoading} />
+                        : <GeoJSONLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} />
+            ))}
+
             {!isMobile && <CoordsPanel coords={cursorCoords} collapsed={coordsCollapsed} onToggle={() => setCoordsCollapsed(c => !c)} hidden={sidebarOpen} />}
+
             {rasterLoading && (
                 <div
                     onClick={isError ? () => setRasterLoading(null) : undefined}
@@ -395,11 +1019,12 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
                     {isError && <div style={{ fontSize: '11px', marginTop: '6px', opacity: 0.8 }}>Clique para fechar</div>}
                 </div>
             )}
+
             {isMobile
                 ? <MapPanelSheet layers={layers} layerVisibility={layerVisibility} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} />
                 : (legendVisible || downloadVisible || attrVisible) && <MapPanel layers={layers} layerVisibility={layerVisibility} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} />
             }
-            {/* Atribuição manual — muda com o basemap */}
+
             <div
                 style={{
                     position: 'absolute', bottom: 0, right: 0, zIndex: 1000,
@@ -415,140 +1040,6 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
             />
         </div>
     );
-};
-
-// ─── Camada de tiles XYZ locais ──────────────────────────────────
-const TileLayerComp = ({ layer, visible }: { layer: LayerConfig; visible: boolean }) => {
-    const map = useMap();
-    const tileLayerRef = useRef<L.TileLayer | null>(null);
-
-    useEffect(() => {
-        if (!layer.tileUrl) return;
-        const tl = L.tileLayer(layer.tileUrl, {
-            opacity: layer.opacity ?? 0.85,
-            minZoom: layer.minZoom ?? 16,
-            maxZoom: layer.maxZoom ?? 21,
-            tileSize: 256,
-            zIndex: 2,
-        });
-        tileLayerRef.current = tl;
-        if (visible) tl.addTo(map);
-        return () => { tl.remove(); };
-    }, [layer.tileUrl, layer.opacity, layer.minZoom, layer.maxZoom, map]);
-
-    useEffect(() => {
-        if (!tileLayerRef.current) return;
-        if (visible) tileLayerRef.current.addTo(map);
-        else tileLayerRef.current.remove();
-    }, [visible, map]);
-
-    return null;
-};
-
-// ─── Camada raster GeoTIFF carregada de URL externa ─────────────────────────
-const GeoTIFFLayer = ({
-    layer, visible, onLoadingChange,
-}: {
-    layer: LayerConfig;
-    visible: boolean;
-    onLoadingChange?: (msg: string | null) => void;
-}) => {
-    const map = useMap();
-    const leafletLayerRef = useRef<any>(null);
-    const visibleRef = useRef(visible);
-
-    useEffect(() => {
-        visibleRef.current = visible;
-    }, [visible]);
-
-    useEffect(() => {
-        if (!layer.url && !layer.file) return;
-        let cancelled = false;
-
-        const load = async () => {
-            try {
-                onLoadingChange?.('⏳ Baixando ortofoto… 0%');
-                const [parseGeoraster, { default: GeoRasterLayer }] = await Promise.all([
-                    import('georaster').then(m => m.default ?? m),
-                    import('georaster-layer-for-leaflet'),
-                ]);
-                const src = (layer.file
-                    ? `${import.meta.env.BASE_URL}Produtos/${encodeURIComponent(layer.file)}`
-                    : null) ?? layer.url!;
-                // tenta local; se falhar usa URL externa
-                let response = await fetch(src);
-                if (!response.ok && layer.url && src !== layer.url) {
-                    response = await fetch(layer.url);
-                }
-                if (!response.ok) throw new Error(`HTTP ${response.status} — verifique se o arquivo é público`);
-                if (cancelled) return;
-
-                // download com progresso
-                const contentLength = Number(response.headers.get('content-length') ?? 0);
-                const reader = response.body!.getReader();
-                const chunks: Uint8Array[] = [];
-                let received = 0;
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-                    if (cancelled) return;
-                    chunks.push(value);
-                    received += value.length;
-                    if (contentLength > 0) {
-                        const pct = Math.round((received / contentLength) * 100);
-                        onLoadingChange?.(`⏳ Baixando ortofoto… ${pct}%`);
-                    }
-                }
-                const buffer = new Uint8Array(received);
-                let offset = 0;
-                for (const chunk of chunks) { buffer.set(chunk, offset); offset += chunk.length; }
-
-                if (cancelled) return;
-                onLoadingChange?.('⏳ Processando ortofoto…');
-                const georaster = await parseGeoraster(buffer.buffer);
-                if (cancelled) return;
-                const rasterLayer = new GeoRasterLayer({
-                    georaster,
-                    proj4,
-                    opacity: layer.opacity ?? 0.8,
-                    resolution: 256,
-                });
-                leafletLayerRef.current = rasterLayer;
-                if (visibleRef.current) rasterLayer.addTo(map);
-                onLoadingChange?.(null);
-            } catch (e) {
-                const msg = e instanceof Error ? e.message : String(e);
-                console.error(`[GeoTIFFLayer] Erro:`, e);
-                onLoadingChange?.(`❌ Erro ao carregar ortofoto:\n${msg}`);
-            }
-        };
-
-        load();
-        return () => {
-            cancelled = true;
-            onLoadingChange?.(null);
-            if (leafletLayerRef.current) map.removeLayer(leafletLayerRef.current);
-        };
-    }, [layer.url, layer.file, layer.opacity, layer.id, map, onLoadingChange]);
-
-    useEffect(() => {
-        if (!leafletLayerRef.current) return;
-        if (visible) leafletLayerRef.current.addTo(map);
-        else map.removeLayer(leafletLayerRef.current);
-    }, [visible, map]);
-
-    return null;
-};
-
-// zoom control posicionado top-right fora do stack padrão
-const ZoomControl = () => {
-    const map = useMap();
-    useEffect(() => {
-        const ctrl = L.control.zoom({ position: 'topleft' });
-        ctrl.addTo(map);
-        return () => { ctrl.remove(); };
-    }, [map]);
-    return null;
 };
 
 export default Map;

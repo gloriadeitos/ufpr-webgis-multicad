@@ -139,7 +139,7 @@ export const DownloadContent = ({ layers, fluid }: { layers: LayerConfig[]; flui
  *               false = fixed 480px / 360px (desktop card)
  */
 export const AttrContent = ({ layers, fluid = false }: { layers: LayerConfig[]; fluid?: boolean }) => {
-    const geojsonLayers = layers.filter(l => l.file && l.type !== 'tiles');
+    const geojsonLayers = layers.filter(l => l.file && (l.type === 'geojson' || !l.type));
     const [activeTab, setActiveTab] = useState(geojsonLayers[0]?.id ?? '');
     const [features, setFeatures] = useState<Record<string, any[]>>({});
     const [loadingIds, setLoadingIds] = useState<Set<string>>(new Set());

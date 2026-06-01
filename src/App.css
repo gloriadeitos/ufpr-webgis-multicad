@@ -1,14 +1,5 @@
 @import "tailwindcss";
-@import "leaflet/dist/leaflet.css";
-
-/* Fix Tailwind preflight conflicting with Leaflet/Geoman */
-.leaflet-container svg {
-    display: inline;
-}
-
-.leaflet-pm-toolbar .leaflet-pm-icon {
-    display: block;
-}
+@import "ol/ol.css";
 
 /* Thin clean scrollbar */
 .scrollbar-thin {
@@ -39,10 +30,9 @@
 }
 
 /* Scale bar — mais visível */
-.leaflet-control-scale-line {
+.ol-scale-line {
     background: rgba(255, 255, 255, 0.95) !important;
     border: 2px solid #111827 !important;
-    border-top: none !important;
     color: #111827 !important;
     font-size: 13px !important;
     font-weight: 700 !important;
@@ -51,18 +41,16 @@
     backdrop-filter: blur(8px);
 }
 
-/* Escala — mobile: position:fixed para acompanhar a barra do Safari igual o footer */
+/* Escala OL — mobile */
 @media (max-width: 767px) {
 
-    /* Footer oculto: escala fixada à viewport, baixo/esquerda */
-    .leaflet-bottom.leaflet-left {
+    .ol-scale-line {
         position: fixed !important;
         bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
         left: 10px !important;
     }
 
-    /* Footer visível: sobe para ficar acima dos círculos */
-    .has-footer .leaflet-bottom.leaflet-left {
+    .has-footer .ol-scale-line {
         position: fixed !important;
         bottom: calc(120px + env(safe-area-inset-bottom, 0px)) !important;
         left: 10px !important;

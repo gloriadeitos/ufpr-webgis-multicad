@@ -8,7 +8,7 @@ interface AttributeTableSimpleProps {
 }
 
 const AttributeTableSimple = ({ layers, onClose }: AttributeTableSimpleProps) => {
-    const geojsonLayers = layers.filter(l => !!l.file);
+    const geojsonLayers = layers.filter(l => l.file && (l.type === 'geojson' || !l.type));
     const [activeTab, setActiveTab] = useState(geojsonLayers[0]?.id ?? '');
     const [features, setFeatures] = useState<Record<string, any[]>>({});
     const [loadingIds, setLoadingIds] = useState<Set<string>>(new Set());
@@ -69,8 +69,8 @@ const AttributeTableSimple = ({ layers, onClose }: AttributeTableSimpleProps) =>
                             key={layer.id}
                             onClick={() => setActiveTab(layer.id)}
                             className={`flex items-center gap-1.5 px-4 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-colors ${activeTab === layer.id
-                                    ? 'border-blue-500 text-blue-600 bg-blue-50'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                                ? 'border-blue-500 text-blue-600 bg-blue-50'
+                                : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
                                 }`}
                         >
                             <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: layer.color }} />

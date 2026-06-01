@@ -39,19 +39,19 @@ const VectorLayerToggle = ({ vectorVisibility = { parcelas: true, edificacoes: f
         <div className="relative" ref={menuRef}>
             <button
                 onClick={() => setIsOpen(!isOpen)}
-                className={`flex items-center justify-center relative w-10 h-10 rounded-lg transition-all duration-200 ${isOpen
+                className={`flex items-center justify-center w-10 h-10 rounded-lg transition-all duration-200 ${isOpen
                     ? 'bg-purple-100 text-purple-700 border border-purple-300'
                     : 'bg-gray-100/80 hover:bg-gray-200/80 text-gray-700 border border-gray-200/50'
                     }`}
                 title="Dados Vetoriais"
             >
                 <FontAwesomeIcon icon={faDrawPolygon} className="text-lg" />
-                {activeCount > 0 && (
-                    <span className="absolute -top-2 -right-2 flex items-center justify-center w-5 h-5 bg-green-500 text-white text-xs font-bold rounded-full">
-                        {activeCount}
-                    </span>
-                )}
             </button>
+            {activeCount > 0 && (
+                <span className="absolute -top-2 -right-2 flex items-center justify-center w-5 h-5 bg-green-500 text-white text-xs font-bold rounded-full pointer-events-none z-10">
+                    {activeCount}
+                </span>
+            )}
 
             {isOpen && (
                 <div className="absolute top-full right-0 mt-2 bg-white/95 backdrop-blur-xl border border-gray-200 rounded-lg shadow-lg z-40 min-w-max overflow-hidden">

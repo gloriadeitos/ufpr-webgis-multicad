@@ -40,7 +40,7 @@ function evalQuery(row: Record<string, any>, query: string): boolean {
 }
 
 const AttributeTable = ({ layers, height, onHeightChange, onClose, onResizeStart, onResizeEnd }: AttributeTableProps) => {
-    const geojsonLayers = layers.filter(l => !!l.file);
+    const geojsonLayers = layers.filter(l => l.file && (l.type === 'geojson' || !l.type));
     const [activeTab, setActiveTab] = useState(geojsonLayers[0]?.id ?? '');
     const [features, setFeatures] = useState<Record<string, any[]>>({});
     const [loadingIds, setLoadingIds] = useState<Set<string>>(new Set());
@@ -383,10 +383,10 @@ const AttributeTable = ({ layers, height, onHeightChange, onClose, onResizeStart
                                     <tr key={origIdx}
                                         onClick={() => toggleRow(origIdx)}
                                         className={`transition-colors ${selectionMode !== null ? 'cursor-pointer' : ''} ${isSelected
-                                                ? 'bg-[#0071e3]'
-                                                : displayIdx % 2 === 0
-                                                    ? `bg-white ${selectionMode !== null ? 'hover:bg-blue-50' : ''}`
-                                                    : `bg-gray-50/60 ${selectionMode !== null ? 'hover:bg-blue-50' : ''}`
+                                            ? 'bg-[#0071e3]'
+                                            : displayIdx % 2 === 0
+                                                ? `bg-white ${selectionMode !== null ? 'hover:bg-blue-50' : ''}`
+                                                : `bg-gray-50/60 ${selectionMode !== null ? 'hover:bg-blue-50' : ''}`
                                             }`}>
                                         <td className={`px-3 py-1 border-b ${isSelected ? 'border-blue-400 text-blue-100' : 'border-gray-100 text-gray-400'}`}>
                                             {origIdx + 1}

@@ -12,10 +12,8 @@ interface MapLayerGalleryProps {
 
 const MapLayerGallery = ({ baseLayer, onBaseLayerChange, isOpen, onToggle }: MapLayerGalleryProps) => {
     const [dropTop, setDropTop] = useState(0);
-    // Rastreia qual instância abriu o portal (desktop vs mobile compartilham isOpen)
     const [isActiveSource, setIsActiveSource] = useState(false);
     const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
-    // Padrão React de estado derivado: reseta isActiveSource quando isOpen fecha
     if (prevIsOpen !== isOpen) {
         setPrevIsOpen(isOpen);
         if (!isOpen) setIsActiveSource(false);
@@ -71,45 +69,82 @@ const MapLayerGallery = ({ baseLayer, onBaseLayerChange, isOpen, onToggle }: Map
                         maxWidth: 'calc(100vw - 16px)',
                     }}
                 >
-                    <div className="flex gap-2.5 px-3.5 py-3.5 overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
-                        {maps.map(map => {
-                            const isSelected = baseLayer === map.id;
-                            return (
-                                <div
-                                    key={map.id}
-                                    className={`shrink-0 relative transition-all duration-200 rounded-lg cursor-pointer ${isSelected ? 'scale-[1.04]' : 'hover:scale-[1.02]'
-                                        }`}
-                                    onClick={() => onBaseLayerChange(map.id)}
-                                >
-                                    <div className={`relative rounded-lg overflow-hidden w-28 h-20 ${isSelected
-                                        ? 'ring-[3px] ring-blue-500 shadow-lg'
-                                        : 'ring-1 ring-gray-200 hover:ring-gray-300'
-                                        }`}>
-                                        <img
-                                            src={map.thumbnail}
-                                            alt={map.name}
-                                            className="w-full h-full object-cover"
-                                            onError={e => {
-                                                (e.target as HTMLImageElement).src =
-                                                    'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect fill=%22%23e5e7eb%22 width=%22100%22 height=%22100%22/%3E%3C/svg%3E';
+                    {/* overflow-x scroll sem clip no Y */}
+                    <div style={{ overflowX: 'auto' }}>
+                        <div style={{ display: 'flex', gap: '10px', padding: '14px 16px' }}>
+                            {maps.map(map => {
+                                const isSelected = baseLayer === map.id;
+                                return (
+                                    <div
+                                        key={map.id}
+                                        onClick={() => onBaseLayerChange(map.id)}
+                                        style={{ flexShrink: 0, position: 'relative', cursor: 'pointer' }}
+                                    >
+                                        <div
+                                            style={{
+                                                position: 'relative',
+                                                borderRadius: '10px',
+                                                overflow: 'hidden',
+                                                width: '112px',
+                                                height: '80px',
+                                                transition: 'box-shadow 0.15s, outline 0.15s',
+                                                outline: isSelected
+                                                    ? '3px solid #3b82f6'
+                                                    : '1px solid rgba(0,0,0,0.12)',
+                                                outlineOffset: isSelected ? '1px' : '0px',
+                                                boxShadow: isSelected
+                                                    ? '0 4px 14px rgba(59,130,246,0.35)'
+                                                    : '0 1px 4px rgba(0,0,0,0.08)',
                                             }}
-                                        />
-                                        <div className={`absolute bottom-0 left-0 right-0 px-1.5 py-1 ${isSelected ? 'bg-blue-500/90' : 'bg-linear-to-t from-black/70 to-transparent'
-                                            }`}>
-                                            <p className="text-[10px] font-medium text-white text-center truncate">{map.name}</p>
-                                            <p className="text-[8px] text-gray-200 text-center truncate">{map.description}</p>
+                                            onMouseEnter={e => {
+                                                if (!isSelected) {
+                                                    (e.currentTarget as HTMLDivElement).style.outline = '2px solid rgba(59,130,246,0.5)';
+                                                    (e.currentTarget as HTMLDivElement).style.boxShadow = '0 4px 12px rgba(0,0,0,0.14)';
+                                                }
+                                            }}
+                                            onMouseLeave={e => {
+                                                if (!isSelected) {
+                                                    (e.currentTarget as HTMLDivElement).style.outline = '1px solid rgba(0,0,0,0.12)';
+                                                    (e.currentTarget as HTMLDivElement).style.boxShadow = '0 1px 4px rgba(0,0,0,0.08)';
+                                                }
+                                            }}
+                                        >
+                                            <img
+                                                src={map.thumbnail}
+                                                alt={map.name}
+                                                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                                                onError={e => {
+                                                    (e.target as HTMLImageElement).src =
+                                                        'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect fill=%22%23e5e7eb%22 width=%22100%22 height=%22100%22/%3E%3C/svg%3E';
+                                                }}
+                                            />
+                                            <div style={{
+                                                position: 'absolute', bottom: 0, left: 0, right: 0,
+                                                padding: '4px 6px',
+                                                background: isSelected ? 'rgba(59,130,246,0.9)' : 'linear-gradient(to top, rgba(0,0,0,0.7), transparent)',
+                                            }}>
+                                                <p style={{ fontSize: '10px', fontWeight: 600, color: '#fff', textAlign: 'center', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{map.name}</p>
+                                                <p style={{ fontSize: '8px', color: 'rgba(255,255,255,0.85)', textAlign: 'center', margin: 0 }}>{map.description}</p>
+                                            </div>
                                         </div>
+                                        {isSelected && (
+                                            <div style={{
+                                                position: 'absolute', top: 0, right: 0,
+                                                width: '16px', height: '16px',
+                                                background: '#3b82f6', borderRadius: '50%',
+                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
+                                                zIndex: 10,
+                                            }}>
+                                                <svg width="10" height="10" fill="none" stroke="white" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                                                </svg>
+                                            </div>
+                                        )}
                                     </div>
-                                    {isSelected && (
-                                        <div className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center shadow-md z-10">
-                                            <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                                            </svg>
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })}
+                                );
+                            })}
+                        </div>
                     </div>
                 </div>,
                 document.body
