@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { MapContainer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import proj4 from 'proj4';
@@ -221,70 +221,91 @@ const GeomanControls = () => {
     return null;
 };
 
-// ─── Coordenadas do cursor (native L.control) ────────────────────────────────
-const CoordsDisplay = () => {
+// ─── Coordenadas do cursor ────────────────────────────────────────────────────
+const _sf = "-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif";
+const _mono = "'SF Mono','Fira Mono',monospace";
+
+/** Ouve mousemove/mouseout do mapa e repassa para callbacks — sem UI própria */
+const CoordsListener = ({ onMove, onOut }: {
+    onMove: (lat: number, lng: number) => void;
+    onOut: () => void;
+}) => {
     const map = useMap();
     useEffect(() => {
-        const ctrl = new L.Control({ position: 'bottomright' });
-        let container: HTMLDivElement;
-        ctrl.onAdd = () => {
-            container = L.DomUtil.create('div', '') as HTMLDivElement;
-            container.style.cssText = [
-                'background:rgba(255,255,255,0.82)',
-                'backdrop-filter:blur(20px) saturate(180%)',
-                '-webkit-backdrop-filter:blur(20px) saturate(180%)',
-                'border:1px solid rgba(0,0,0,0.08)',
-                'border-radius:14px',
-                'padding:10px 14px',
-                'box-shadow:0 4px 24px rgba(0,0,0,0.12),0 1px 4px rgba(0,0,0,0.08)',
-                'pointer-events:none',
-                'margin-bottom:30px',
-                'min-width:220px',
-            ].join(';');
-            container.innerHTML = `
-                <div style="font-size:10px;font-weight:600;letter-spacing:0.08em;color:#8e8e93;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif;text-transform:uppercase;margin-bottom:8px">Posição do cursor</div>
-                <div style="display:grid;grid-template-columns:28px 1fr 1fr;row-gap:5px;align-items:baseline">
-                  <span style="font-size:10px;font-weight:600;color:#8e8e93;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif">UTM</span>
-                  <span id="coords-utm-1" style="font-size:12px;font-weight:500;color:#1c1c1e;font-family:'SF Mono','Fira Mono',monospace;letter-spacing:0.02em">—</span>
-                  <span id="coords-utm-2" style="font-size:12px;font-weight:500;color:#1c1c1e;font-family:'SF Mono','Fira Mono',monospace;letter-spacing:0.02em;padding-left:6px">—</span>
-                  <span style="font-size:10px;font-weight:600;color:#8e8e93;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif">Geo</span>
-                  <span id="coords-geo-1" style="font-size:12px;font-weight:500;color:#1c1c1e;font-family:'SF Mono','Fira Mono',monospace;letter-spacing:0.02em">—</span>
-                  <span id="coords-geo-2" style="font-size:12px;font-weight:500;color:#1c1c1e;font-family:'SF Mono','Fira Mono',monospace;letter-spacing:0.02em;padding-left:6px">—</span>
-                </div>`;
-            return container;
-        };
-        ctrl.addTo(map);
-        const onMove = (e: L.LeafletMouseEvent) => {
-            const { lat, lng } = e.latlng;
-            const [easting, northing] = proj4('EPSG:4326', 'EPSG:31982', [lng, lat]);
-            const utm1 = container.querySelector('#coords-utm-1') as HTMLElement;
-            const utm2 = container.querySelector('#coords-utm-2') as HTMLElement;
-            const geo1 = container.querySelector('#coords-geo-1') as HTMLElement;
-            const geo2 = container.querySelector('#coords-geo-2') as HTMLElement;
-            if (utm1) utm1.textContent = `E ${easting.toFixed(1)}m`;
-            if (utm2) utm2.textContent = `N ${northing.toFixed(1)}m`;
-            if (geo1) geo1.textContent = `${lat >= 0 ? 'N' : 'S'} ${Math.abs(lat).toFixed(6)}°`;
-            if (geo2) geo2.textContent = `${lng >= 0 ? 'L' : 'O'} ${Math.abs(lng).toFixed(6)}°`;
-        };
-        const onOut = () => {
-            const utm1 = container.querySelector('#coords-utm-1') as HTMLElement;
-            const utm2 = container.querySelector('#coords-utm-2') as HTMLElement;
-            const geo1 = container.querySelector('#coords-geo-1') as HTMLElement;
-            const geo2 = container.querySelector('#coords-geo-2') as HTMLElement;
-            if (utm1) utm1.textContent = '—';
-            if (utm2) utm2.textContent = '—';
-            if (geo1) geo1.textContent = '—';
-            if (geo2) geo2.textContent = '—';
-        };
-        map.on('mousemove', onMove);
-        map.on('mouseout', onOut);
-        return () => {
-            map.off('mousemove', onMove);
-            map.off('mouseout', onOut);
-            ctrl.remove();
-        };
-    }, [map]);
+        const handleMove = (e: L.LeafletMouseEvent) => onMove(e.latlng.lat, e.latlng.lng);
+        const handleOut = () => onOut();
+        map.on('mousemove', handleMove);
+        map.on('mouseout', handleOut);
+        return () => { map.off('mousemove', handleMove); map.off('mouseout', handleOut); };
+    }, [map, onMove, onOut]);
     return null;
+};
+
+/** Painel visual de coordenadas — fora do MapContainer, com collapse para direita */
+const CoordsPanel = ({ coords, collapsed, onToggle }: {
+    coords: { lat: number; lng: number } | null;
+    collapsed: boolean;
+    onToggle: () => void;
+}) => {
+    const utm = coords ? proj4('EPSG:4326', 'EPSG:31982', [coords.lng, coords.lat]) : null;
+    const easting = utm ? `E ${utm[0].toFixed(1)}m` : '—';
+    const northing = utm ? `N ${utm[1].toFixed(1)}m` : '—';
+    const latStr = coords ? `${coords.lat >= 0 ? 'N' : 'S'} ${Math.abs(coords.lat).toFixed(6)}°` : '—';
+    const lngStr = coords ? `${coords.lng >= 0 ? 'L' : 'O'} ${Math.abs(coords.lng).toFixed(6)}°` : '—';
+
+    return (
+        <div style={{
+            position: 'absolute', bottom: '36px', right: '0', zIndex: 1000,
+            display: 'flex', alignItems: 'stretch',
+            transform: collapsed ? 'translateX(calc(100% - 26px))' : 'translateX(0)',
+            transition: 'transform 0.25s ease',
+            pointerEvents: 'auto',
+        }}>
+            {/* Aba de toggle — sempre visível */}
+            <button onClick={onToggle} style={{
+                width: '26px', flexShrink: 0,
+                background: 'rgba(255,255,255,0.97)',
+                backdropFilter: 'blur(20px) saturate(180%)',
+                WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+                border: '1px solid rgba(0,0,0,0.08)',
+                borderRight: 'none',
+                borderRadius: '10px 0 0 10px',
+                cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                boxShadow: '-2px 0 8px rgba(0,0,0,0.06)',
+            }}>
+                <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                    {collapsed
+                        ? <polyline points="7,2 3,5 7,8" stroke="#8e8e93" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                        : <polyline points="3,2 7,5 3,8" stroke="#8e8e93" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                    }
+                </svg>
+            </button>
+            {/* Conteúdo */}
+            <div style={{
+                background: 'rgba(255,255,255,0.97)',
+                backdropFilter: 'blur(20px) saturate(180%)',
+                WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+                border: '1px solid rgba(0,0,0,0.08)',
+                borderRadius: '0 0 0 0',
+                padding: '10px 14px',
+                boxShadow: '0 4px 24px rgba(0,0,0,0.12),0 1px 4px rgba(0,0,0,0.08)',
+                width: '260px',
+            }}>
+                <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.08em', color: '#8e8e93', fontFamily: _sf, textTransform: 'uppercase', marginBottom: '8px' }}>
+                    Posição do cursor
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '28px 106px 106px', rowGap: '5px', alignItems: 'baseline' }}>
+                    <span style={{ fontSize: '10px', fontWeight: 600, color: '#8e8e93', fontFamily: _sf }}>UTM</span>
+                    <span style={{ fontSize: '12px', fontWeight: 500, color: '#1c1c1e', fontFamily: _mono, letterSpacing: '0.02em' }}>{easting}</span>
+                    <span style={{ fontSize: '12px', fontWeight: 500, color: '#1c1c1e', fontFamily: _mono, letterSpacing: '0.02em', paddingLeft: '6px' }}>{northing}</span>
+                    <span style={{ fontSize: '10px', fontWeight: 600, color: '#8e8e93', fontFamily: _sf }}>Geo</span>
+                    <span style={{ fontSize: '12px', fontWeight: 500, color: '#1c1c1e', fontFamily: _mono, letterSpacing: '0.02em' }}>{latStr}</span>
+                    <span style={{ fontSize: '12px', fontWeight: 500, color: '#1c1c1e', fontFamily: _mono, letterSpacing: '0.02em', paddingLeft: '6px' }}>{lngStr}</span>
+                </div>
+            </div>
+        </div>
+    );
 };
 
 // ─── Rosa dos ventos ──────────────────────────────────────────────────────────
@@ -312,6 +333,10 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
     const attribution = BASE_LAYER_CONFIGS[baseLayer]?.attribution ?? '';
     const [rasterLoading, setRasterLoading] = useState<string | null>(null);
     const isError = rasterLoading?.startsWith('❌');
+    const [cursorCoords, setCursorCoords] = useState<{ lat: number; lng: number } | null>(null);
+    const [coordsCollapsed, setCoordsCollapsed] = useState(false);
+    const handleCoordsMove = useCallback((lat: number, lng: number) => setCursorCoords({ lat, lng }), []);
+    const handleCoordsOut = useCallback(() => setCursorCoords(null), []);
     return (
         <div className="relative h-full w-full">
             <MapContainer
@@ -333,10 +358,11 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
                 ))}
                 <ScaleControl />
                 <GeomanControls />
-                <CoordsDisplay />
+                <CoordsListener onMove={handleCoordsMove} onOut={handleCoordsOut} />
                 <ZoomControl />
                 <NorthArrow />
             </MapContainer>
+            <CoordsPanel coords={cursorCoords} collapsed={coordsCollapsed} onToggle={() => setCoordsCollapsed(c => !c)} />
             {rasterLoading && (
                 <div
                     onClick={isError ? () => setRasterLoading(null) : undefined}
