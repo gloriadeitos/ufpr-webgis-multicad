@@ -20,7 +20,6 @@ const ShareMenu = ({ onOpen }: { onOpen?: () => void }) => {
     const [open, setOpen] = useState(false);
     const [copied, setCopied] = useState(false);
     const [showQR, setShowQR] = useState(false);
-    const ref = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const [dropTop, setDropTop] = useState(0);
@@ -31,9 +30,11 @@ const ShareMenu = ({ onOpen }: { onOpen?: () => void }) => {
         if (next) {
             setShowQR(false);
             onOpen?.();
-            if (buttonRef.current) {
-                const rect = buttonRef.current.getBoundingClientRect();
-                setDropTop(rect.bottom + 10);
+            // Posiciona 10px abaixo do header, igual à legenda (MapPanel top: 10px)
+            const header = buttonRef.current?.closest('header');
+            const anchor = header ?? buttonRef.current;
+            if (anchor) {
+                setDropTop(anchor.getBoundingClientRect().bottom + 10);
             }
         }
     };
