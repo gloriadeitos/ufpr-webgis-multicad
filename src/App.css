@@ -51,16 +51,20 @@
     backdrop-filter: blur(8px);
 }
 
-/* Escala — mobile: sobe acima do layer toggle quando ele estiver visível */
+/* Escala — mobile: position:fixed para acompanhar a barra do Safari igual o footer */
 @media (max-width: 767px) {
 
-    /* Footer oculto: escala na posição baixa normal */
+    /* Footer oculto: escala fixada à viewport, baixo/esquerda */
     .leaflet-bottom.leaflet-left {
+        position: fixed !important;
         bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+        left: 10px !important;
     }
 
-    /* Footer visível: escala sobe para não sobrepor os círculos */
+    /* Footer visível: sobe para ficar acima dos círculos */
     .has-footer .leaflet-bottom.leaflet-left {
+        position: fixed !important;
         bottom: calc(120px + env(safe-area-inset-bottom, 0px)) !important;
+        left: 10px !important;
     }
 }
