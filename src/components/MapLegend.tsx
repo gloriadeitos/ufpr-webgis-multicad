@@ -48,7 +48,22 @@ const MapLegend = ({ layers, layerVisibility }: MapLegendProps) => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {visible.map(layer => (
                     <div key={layer.id} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        {layer.geometryType === 'line' ? (
+                        {layer.id === 'ortofoto' ? (
+                            <svg width="18" height="18" viewBox="0 0 18 18" style={{ flexShrink: 0, borderRadius: '3px', overflow: 'hidden' }}>
+                                {/* fundo verde (vegetação) */}
+                                <rect width="18" height="18" fill="#6aaa5a" />
+                                {/* bloco cinza (edificações) */}
+                                <rect x="2" y="2" width="6" height="5" fill="#b0a898" />
+                                <rect x="10" y="3" width="5" height="4" fill="#c4bdb2" />
+                                {/* lote bege */}
+                                <rect x="2" y="9" width="7" height="7" fill="#d4c9a8" />
+                                {/* rua cinza escuro */}
+                                <rect x="9" y="0" width="2" height="18" fill="#888070" opacity="0.7" />
+                                <rect x="0" y="8" width="18" height="2" fill="#888070" opacity="0.7" />
+                                {/* telhado laranja */}
+                                <rect x="12" y="10" width="4" height="4" fill="#d97040" />
+                            </svg>
+                        ) : layer.geometryType === 'line' ? (
                             <div style={{
                                 width: '18px',
                                 height: '3px',
@@ -58,8 +73,8 @@ const MapLegend = ({ layers, layerVisibility }: MapLegendProps) => {
                             }} />
                         ) : (
                             <div style={{
-                                width: '12px',
-                                height: '12px',
+                                width: '18px',
+                                height: '18px',
                                 borderRadius: '3px',
                                 background: layer.color + '55',
                                 border: `2px solid ${layer.color}`,

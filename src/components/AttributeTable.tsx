@@ -290,11 +290,13 @@ const AttributeTable = ({ layers, height, onHeightChange, onClose, onResizeStart
                         </div>
 
                         <span className="text-xs text-gray-400 whitespace-nowrap shrink-0">
-                            {filteredRows.length} feição{filteredRows.length !== 1 ? 'ões' : ''}{(queryText || searchText) ? ' (filtrado)' : ''}
+                            {filteredRows.length} {filteredRows.length !== 1 ? 'feições' : 'feição'}{(queryText || searchText) ? ' (filtrado)' : ''}
                         </span>
 
-                        {/* Download buttons → enter selection mode */}
-                        <div className="flex items-center gap-1 shrink-0">
+                        {/* Botões todos à direita */}
+                        <div className="ml-auto flex items-center gap-1.5 shrink-0">
+
+                            {/* Download buttons → enter selection mode */}
                             <button onClick={() => enterSelectionMode('csv')}
                                 className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-white border border-gray-200 hover:bg-gray-50 text-gray-600 transition-colors">
                                 <FontAwesomeIcon icon={faDownload} className="text-[10px]" /> CSV
@@ -303,10 +305,8 @@ const AttributeTable = ({ layers, height, onHeightChange, onClose, onResizeStart
                                 className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-white border border-gray-200 hover:bg-gray-50 text-gray-600 transition-colors">
                                 <FontAwesomeIcon icon={faDownload} className="text-[10px]" /> GeoJSON
                             </button>
-                        </div>
 
-                        {/* WHERE filter + col picker */}
-                        <div className="flex items-center gap-1 shrink-0">
+                            {/* WHERE filter + col picker */}
                             <button onClick={() => { setShowQueryBar(v => !v); setShowColPicker(false); }}
                                 className={`flex items-center gap-1 px-2 py-1 text-xs rounded border transition-colors ${showQueryBar || queryText ? 'bg-blue-50 border-blue-200 text-blue-600' : 'bg-white border-gray-200 hover:bg-gray-50 text-gray-600'}`}
                                 title="Filtro avançado (WHERE)">

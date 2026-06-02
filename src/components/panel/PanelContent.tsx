@@ -7,30 +7,34 @@
 import { useState, useRef, useEffect } from 'react';
 import type { LayerConfig } from '../Map';
 import { sf } from '../../styles/tokens';
+import { FontAwesomeIcon, faFilePdf, faDownload, faEye, faEyeSlash } from '../../utils/Icons';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export type Tab = 'legend' | 'download' | 'attr';
+export type Tab = 'legend' | 'download' | 'attr' | 'reports';
 
 export const tabLabels: Record<Tab, string> = {
     legend: 'Legenda',
-    download: 'Download',
+    download: 'Camadas',
     attr: 'Atributos',
+    reports: 'Relatórios',
 };
 
 export interface PanelVisibility {
     legendVisible: boolean;
     downloadVisible: boolean;
     attrVisible?: boolean;
+    reportsVisible?: boolean;
 }
 
 // ── Tab state hook ─────────────────────────────────────────────────────────────
 
-export const usePanelTabs = ({ legendVisible, downloadVisible, attrVisible }: PanelVisibility) => {
+export const usePanelTabs = ({ legendVisible, downloadVisible, attrVisible, reportsVisible }: PanelVisibility) => {
     const activePanels: Tab[] = [
         ...(legendVisible ? (['legend'] as Tab[]) : []),
         ...(downloadVisible ? (['download'] as Tab[]) : []),
         ...(attrVisible ? (['attr'] as Tab[]) : []),
+        ...(reportsVisible ? (['reports'] as Tab[]) : []),
     ];
     const [activeTab, setActiveTab] = useState<Tab>('legend');
 
@@ -38,7 +42,7 @@ export const usePanelTabs = ({ legendVisible, downloadVisible, attrVisible }: Pa
     useEffect(() => {
         if (activePanels.length > 0 && !activePanels.includes(activeTab))
             setActiveTab(activePanels[0]);
-    }, [legendVisible, downloadVisible, attrVisible]);
+    }, [legendVisible, downloadVisible, attrVisible, reportsVisible]);
 
     const effectiveTab: Tab = activePanels.length === 1 ? activePanels[0] : activeTab;
 
@@ -62,15 +66,19 @@ export const downloadLayer = (layer: LayerConfig) => {
 
 // ── Tab bar ───────────────────────────────────────────────────────────────────
 
-export const TabBar = ({ activePanels, effectiveTab, onTabChange }: {
+export const TabBar = ({ activePanels, effectiveTab, onTabChange, fluid }: {
     activePanels: Tab[];
     effectiveTab: Tab;
     onTabChange: (tab: Tab) => void;
+    fluid?: boolean;
 }) => (
     <div style={{ display: 'flex', borderBottom: '1px solid rgba(0,0,0,0.08)' }}>
         {activePanels.map(tab => (
             <button key={tab} onClick={() => onTabChange(tab)} style={{
-                flex: 1, padding: '8px 12px', fontSize: '11px',
+                flex: 1,
+                padding: fluid ? '16px 12px' : '8px 12px',
+                fontSize: fluid ? '14px' : '11px',
+                minHeight: fluid ? '52px' : undefined,
                 fontWeight: effectiveTab === tab ? 600 : 400,
                 color: effectiveTab === tab ? '#1c1c1e' : '#8e8e93',
                 background: 'none', border: 'none',
@@ -94,9 +102,19 @@ export const LegendContent = ({ layers }: { layers: LayerConfig[] }) => (
             {layers.map(layer => (
                 <div key={layer.id} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <div style={{ width: '18px', height: '14px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        {layer.geometryType === 'line'
+                        {layer.id === 'ortofoto' ? (
+                            <svg width="18" height="14" viewBox="0 0 18 14" style={{ borderRadius: '3px', overflow: 'hidden', display: 'block' }}>
+                                <rect width="18" height="14" fill="#6aaa5a" />
+                                <rect x="1" y="1" width="5" height="4" fill="#b0a898" />
+                                <rect x="8" y="1" width="5" height="3" fill="#c4bdb2" />
+                                <rect x="1" y="7" width="6" height="6" fill="#d4c9a8" />
+                                <rect x="7" y="0" width="2" height="14" fill="#888070" opacity="0.7" />
+                                <rect x="0" y="6" width="18" height="2" fill="#888070" opacity="0.7" />
+                                <rect x="11" y="8" width="4" height="4" fill="#d97040" />
+                            </svg>
+                        ) : layer.geometryType === 'line'
                             ? <div style={{ width: '18px', height: '3px', borderRadius: '2px', background: layer.color }} />
-                            : <div style={{ width: '13px', height: '13px', borderRadius: '3px', background: layer.color + '55', border: `1.5px solid ${layer.color}` }} />
+                            : <div style={{ width: '18px', height: '14px', borderRadius: '3px', background: layer.color + '55', border: `1.5px solid ${layer.color}` }} />
                         }
                     </div>
                     <span style={{ fontSize: '12px', fontWeight: 500, color: '#1c1c1e', fontFamily: sf }}>{layer.label}</span>
@@ -108,24 +126,95 @@ export const LegendContent = ({ layers }: { layers: LayerConfig[] }) => (
 
 // ── Download content ──────────────────────────────────────────────────────────
 
-export const DownloadContent = ({ layers, fluid }: { layers: LayerConfig[]; fluid?: boolean }) => (
+export const DownloadContent = ({ layers, layerVisibility, onToggleLayer, fluid }: {
+    layers: LayerConfig[];
+    layerVisibility?: Record<string, boolean>;
+    onToggleLayer?: (id: string) => void;
+    fluid?: boolean;
+}) => (
     <div style={{ padding: '10px 0' }}>
         <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.08em', color: '#8e8e93', textTransform: 'uppercase', marginBottom: '8px', fontFamily: sf, padding: '0 14px' }}>
-            Download
+            Camadas
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {layers.map(layer => (
-                <button key={layer.id} onClick={() => downloadLayer(layer)} style={{
-                    display: 'flex', alignItems: 'center', gap: fluid ? '12px' : '8px',
-                    width: '100%', padding: fluid ? '13px 16px' : '7px 14px',
-                    background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left',
+        <div style={{ display: 'flex', flexDirection: 'column', gap: fluid ? '6px' : '0', padding: fluid ? '0 10px' : '0' }}>
+            {layers.map(layer => {
+                const visible = layerVisibility ? layerVisibility[layer.id] !== false : true;
+                return (
+                    <div key={layer.id} style={{
+                        display: 'flex', alignItems: 'center', gap: fluid ? '14px' : '8px',
+                        width: '100%', padding: fluid ? '10px 18px' : '4px 14px',
+                        background: fluid ? 'rgba(0,0,0,0.03)' : 'none',
+                        border: fluid ? '1px solid rgba(0,0,0,0.07)' : 'none',
+                        borderRadius: fluid ? '14px' : '0',
+                        minHeight: fluid ? '56px' : undefined,
+                    }}
+                        onMouseEnter={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.07)')}
+                        onMouseLeave={e => (e.currentTarget.style.background = fluid ? 'rgba(0,0,0,0.03)' : 'none')}
+                    >
+                        <span style={{ fontSize: fluid ? '16px' : '12px', fontWeight: 600, color: '#1c1c1e', flex: 1, fontFamily: sf }}>{layer.label}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '2px', marginLeft: fluid ? '16px' : '12px' }}>
+                            <button onClick={() => downloadLayer(layer)} style={{
+                                background: 'none', border: 'none', cursor: 'pointer',
+                                padding: fluid ? '5px' : '3px', color: '#8e8e93',
+                                fontSize: fluid ? '15px' : '12px', display: 'flex', alignItems: 'center',
+                            }} title={`Baixar ${layer.label}`}>
+                                <FontAwesomeIcon icon={faDownload} />
+                            </button>
+                            {onToggleLayer && (
+                                <button onClick={() => onToggleLayer(layer.id)} style={{
+                                    background: 'none', border: 'none', cursor: 'pointer',
+                                    padding: fluid ? '5px' : '3px', color: visible ? '#3b82f6' : '#c7c7cc',
+                                    fontSize: fluid ? '14px' : '11px', display: 'flex', alignItems: 'center',
+                                }} title={visible ? 'Ocultar camada' : 'Mostrar camada'}>
+                                    <FontAwesomeIcon icon={visible ? faEye : faEyeSlash} />
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                );
+            })}
+        </div>
+    </div>
+);
+
+// ── Reports content ───────────────────────────────────────────────────────────
+
+const BASE = import.meta.env.BASE_URL;
+
+const REPORTS = [
+    { label: 'Relatório de Processamento Final', file: 'RELATORIO PROCESSAMENTO FINAL.pdf' },
+    { label: 'Relatório PEC-PCD Planialtimétrico', file: 'RELATORIO-PEC-PCD_FINAL_PLANIALTIMETRICO_REV1.pdf' },
+];
+
+export const ReportsContent = ({ fluid }: { fluid?: boolean }) => (
+    <div style={{ padding: '10px 0' }}>
+        <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.08em', color: '#8e8e93', textTransform: 'uppercase', marginBottom: '8px', fontFamily: sf, padding: '0 14px' }}>
+            Relatórios
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: fluid ? '6px' : '0', padding: fluid ? '0 10px' : '0' }}>
+            {REPORTS.map(r => (
+                <button key={r.file} onClick={() => {
+                    const a = document.createElement('a');
+                    a.href = `${BASE}Produtos/Relatorios/${encodeURIComponent(r.file)}`;
+                    a.download = r.file;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }} style={{
+                    display: 'flex', alignItems: 'center', gap: fluid ? '14px' : '8px',
+                    width: '100%', padding: fluid ? '16px 18px' : '7px 14px',
+                    background: fluid ? 'rgba(0,0,0,0.03)' : 'none',
+                    border: fluid ? '1px solid rgba(0,0,0,0.07)' : 'none',
+                    borderRadius: fluid ? '14px' : '0',
+                    cursor: 'pointer', textAlign: 'left',
+                    minHeight: fluid ? '56px' : undefined,
                 }}
-                    onMouseEnter={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.04)')}
-                    onMouseLeave={e => (e.currentTarget.style.background = 'none')}
+                    onMouseEnter={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.07)')}
+                    onMouseLeave={e => (e.currentTarget.style.background = fluid ? 'rgba(0,0,0,0.03)' : 'none')}
                 >
-                    <div style={{ width: fluid ? '12px' : '10px', height: fluid ? '12px' : '10px', borderRadius: '50%', background: layer.color, flexShrink: 0 }} />
-                    <span style={{ fontSize: fluid ? '15px' : '12px', fontWeight: 500, color: '#1c1c1e', flex: 1, fontFamily: sf }}>{layer.label}</span>
-                    <span style={{ fontSize: fluid ? '16px' : '11px', color: '#8e8e93' }}>↓</span>
+                    <FontAwesomeIcon icon={faFilePdf} style={{ fontSize: fluid ? '17px' : '13px', color: '#ef4444', flexShrink: 0 }} />
+                    <span style={{ fontSize: fluid ? '16px' : '12px', fontWeight: 600, color: '#1c1c1e', flex: 1, fontFamily: sf }}>{r.label}</span>
+                    <FontAwesomeIcon icon={faDownload} style={{ fontSize: fluid ? '15px' : '12px', color: '#8e8e93', flexShrink: 0 }} />
                 </button>
             ))}
         </div>
@@ -183,7 +272,10 @@ export const AttrContent = ({ layers, fluid = false }: { layers: LayerConfig[]; 
             <div style={{ display: 'flex', overflowX: 'auto', borderBottom: '1px solid rgba(0,0,0,0.08)', flexShrink: 0 }} className="scrollbar-thin">
                 {geojsonLayers.map(layer => (
                     <button key={layer.id} onClick={() => setActiveTab(layer.id)} style={{
-                        display: 'flex', alignItems: 'center', gap: '5px', padding: '6px 12px', fontSize: '11px',
+                        display: 'flex', alignItems: 'center', gap: '6px',
+                        padding: fluid ? '13px 14px' : '6px 12px',
+                        fontSize: fluid ? '13px' : '11px',
+                        minHeight: fluid ? '46px' : undefined,
                         fontWeight: activeTab === layer.id ? 600 : 400,
                         color: activeTab === layer.id ? '#1c1c1e' : '#8e8e93',
                         background: 'none', border: 'none',

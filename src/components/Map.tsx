@@ -195,7 +195,7 @@ class DrawingEngine {
 // ─── Drawing Toolbar UI ───────────────────────────────────────────────────────
 const _sfDraw = "-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif";
 
-const DrawingToolbar = ({ map }: { map: OLMap | null }) => {
+const DrawingToolbar = ({ map, hidden }: { map: OLMap | null; hidden?: boolean }) => {
     const engineRef = useRef<DrawingEngine | null>(null);
     const [activeTool, setActiveTool] = useState<DrawTool>('cursor');
     const [hasFeatures, setHasFeatures] = useState(false);
@@ -315,7 +315,7 @@ const DrawingToolbar = ({ map }: { map: OLMap | null }) => {
     ];
 
     return (
-        <div style={{ position: 'absolute', left: '10px', top: '10px', zIndex: 1000, display: 'flex', flexDirection: 'column', gap: '6px', pointerEvents: 'auto' }}>
+        <div style={{ position: 'absolute', left: '10px', top: '10px', zIndex: 1000, display: 'flex', flexDirection: 'column', gap: '6px', pointerEvents: hidden ? 'none' : 'auto', opacity: hidden ? 0 : 1, transition: 'opacity 0.2s ease', visibility: hidden ? 'hidden' : 'visible' }}>
 
             {/* ── Controles do mapa ── */}
             <div style={glass}>
@@ -770,7 +770,7 @@ const GeoTIFFLayer = ({ layer, visible, map, onLoadingChange }: { layer: LayerCo
 };
 
 // ─── Scale bar ────────────────────────────────────────────────────────────────
-const ScaleControlComponent = ({ map }: { map: OLMap | null }) => {
+const ScaleControlComponent = ({ map, isMobile, footerHidden, hidden }: { map: OLMap | null; isMobile?: boolean; footerHidden?: boolean; hidden?: boolean }) => {
     const [scaleInfo, setScaleInfo] = useState<{ px: number; label: string } | null>(null);
 
     useEffect(() => {
@@ -801,10 +801,27 @@ const ScaleControlComponent = ({ map }: { map: OLMap | null }) => {
 
     if (!scaleInfo) return null;
 
+    // No mobile usa fixed (acompanha o viewport visual do Safari) com safe-area-inset
+    // No desktop usa absolute dentro do container do mapa
+    const mobileStyle: React.CSSProperties = isMobile ? {
+        position: 'fixed',
+        bottom: footerHidden
+            ? 'calc(16px + env(safe-area-inset-bottom, 0px))'
+            : 'calc(130px + env(safe-area-inset-bottom, 0px))',
+        left: '10px',
+    } : {
+        position: 'absolute',
+        bottom: '28px',
+        left: '10px',
+    };
+
     return (
         <div style={{
-            position: 'absolute', bottom: '28px', left: '10px',
+            ...mobileStyle,
             zIndex: 1000, pointerEvents: 'none',
+            opacity: hidden ? 0 : 1,
+            transition: 'opacity 0.2s ease',
+            visibility: hidden ? 'hidden' : 'visible',
             fontFamily: "-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif",
             fontSize: '11px', fontWeight: 500,
             color: '#1c1c1e',
@@ -926,11 +943,13 @@ interface MapProps {
     legendVisible?: boolean;
     downloadVisible?: boolean;
     attrVisible?: boolean;
+    reportsVisible?: boolean;
+    onToggleLayer?: (id: string) => void;
     sidebarOpen?: boolean;
     footerHidden?: boolean;
 }
 
-const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false, attrVisible = false, sidebarOpen = false, footerHidden = true }: MapProps) => {
+const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false, attrVisible = false, reportsVisible = false, onToggleLayer, sidebarOpen = false, footerHidden = true }: MapProps) => {
     const mapRef = useRef<HTMLDivElement>(null);
     const olMapRef = useRef<OLMap | null>(null);
     const [olMap, setOlMap] = useState<OLMap | null>(null);
@@ -984,8 +1003,8 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
             <div ref={mapRef} style={{ height: '100%', width: '100%' }} className="z-0" />
 
             <BaseLayerController baseLayer={baseLayer} map={olMap} />
-            <ScaleControlComponent map={olMap} />
-            <DrawingToolbar map={olMap} />
+            <ScaleControlComponent map={olMap} isMobile={isMobile} footerHidden={footerHidden} hidden={sidebarOpen} />
+            <DrawingToolbar map={olMap} hidden={sidebarOpen} />
             {!isMobile && <CoordsListener map={olMap} onMove={handleCoordsMove} onOut={handleCoordsOut} />}
 
             {layers.map(layer => (
@@ -1021,8 +1040,8 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
             )}
 
             {isMobile
-                ? <MapPanelSheet layers={layers} layerVisibility={layerVisibility} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} />
-                : (legendVisible || downloadVisible || attrVisible) && <MapPanel layers={layers} layerVisibility={layerVisibility} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} />
+                ? <MapPanelSheet layers={layers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} reportsVisible={!!reportsVisible} />
+                : (legendVisible || downloadVisible || attrVisible || reportsVisible) && <MapPanel layers={layers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} reportsVisible={!!reportsVisible} />
             }
 
             <div

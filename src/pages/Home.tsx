@@ -8,33 +8,25 @@ import AttributeTable from '../components/AttributeTable';
 import { useBreakpoint } from '../hooks/useBreakpoint';
 import { FontAwesomeIcon, faChevronUp, faChevronDown } from '../utils/Icons';
 import {
-  faRoute,
   faRoad,
   faDrawPolygon,
   faBuilding,
-  faWater,
   faTree,
   faPanorama,
 } from '../utils/Icons';
 
 const LAYERS: LayerDockItem[] = [
-  // Novos arquivos (ativos)
   { id: 'lotes', label: 'Lotes', file: 'lotes.geojson', color: '#8B5CF6', geometryType: 'polygon', icon: faDrawPolygon },
-  { id: 'edificacao', label: 'Edificação', file: 'edificacao.geojson', color: '#3B82F6', geometryType: 'polygon', icon: faBuilding },
-  { id: 'eixo_rua', label: 'Eixo de Rua', file: 'eixo da rua.geojson', color: '#F59E0B', geometryType: 'line', icon: faRoad },
-  // Camadas antigas (desativadas por padrão)
-  { id: 'trecho_logradouro', label: 'Trecho Logradouro', file: 'trecho_logradouro.geojson', color: '#F59E0B', geometryType: 'line', icon: faRoute },
-  { id: 'logradouro', label: 'Logradouro', file: 'logradouro.geojson', color: '#EF4444', geometryType: 'line', icon: faRoad },
-  { id: 'lote_cadastral', label: 'Lote Cadastral', file: 'lote_cadastral.geojson', color: '#8B5CF6', geometryType: 'polygon', icon: faDrawPolygon },
-  { id: 'piscina', label: 'Piscina', file: 'piscina.geojson', color: '#06B6D4', geometryType: 'polygon', icon: faWater },
+  { id: 'edificacoes', label: 'Edificações', file: 'edificacoes.geojson', color: '#3B82F6', geometryType: 'polygon', icon: faBuilding },
+  { id: 'eixo_de_rua', label: 'Eixo de Rua', file: 'eixo_de_rua.geojson', color: '#F59E0B', geometryType: 'line', icon: faRoad },
   { id: 'area_verde', label: 'Área Verde', file: 'area_verde.geojson', color: '#10B981', geometryType: 'polygon', icon: faTree },
-  { id: 'ortoimagem', label: 'Ortoimagem', file: 'ortoimagem.geojson', color: '#F97316', geometryType: 'polygon', icon: faPanorama },
   {
     id: 'ortofoto',
     label: 'Ortofoto',
     file: '',
     type: 'tiles' as const,
     tileUrl: `${import.meta.env.BASE_URL}Produtos/Ortofoto/{z}/{x}/{y}.png`,
+    url: 'https://github.com/gloriadeitos/ufpr-webgis-multicad/releases/download/ortofoto/ORTOFOTO.tif',
     opacity: 0.85,
     minZoom: 16,
     maxZoom: 23,
@@ -43,7 +35,7 @@ const LAYERS: LayerDockItem[] = [
   },
 ];
 
-const DEFAULT_VISIBLE = new Set(['lotes', 'edificacao', 'eixo_rua', 'ortofoto']);
+const DEFAULT_VISIBLE = new Set(['lotes', 'edificacoes', 'eixo_de_rua', 'area_verde', 'ortofoto']);
 
 const Home = () => {
   const { isMobile } = useBreakpoint();
@@ -53,6 +45,7 @@ const Home = () => {
   // Legend starts closed on mobile — user opens it intentionally
   const [legendVisible, setLegendVisible] = useState(() => window.innerWidth >= 768);
   const [downloadVisible, setDownloadVisible] = useState(false);
+  const [reportsVisible, setReportsVisible] = useState(false);
   const [attrTableOpen, setAttrTableOpen] = useState(false);
   const [attrSimpleOpen, setAttrSimpleOpen] = useState(false);
   const [attrTableHeight, setAttrTableHeight] = useState(220);
@@ -69,12 +62,13 @@ const Home = () => {
   const closeAllPanels = () => {
     setLegendVisible(false);
     setDownloadVisible(false);
+    setReportsVisible(false);
     setAttrSimpleOpen(false);
     setMapGalleryOpen(false);
   };
 
   // On mobile, hide the footer dock when a panel sheet is open; on all devices, hide when sidebar is open
-  const footerHidden = sidebarOpen || (isMobile && (legendVisible || downloadVisible || attrSimpleOpen));
+  const footerHidden = sidebarOpen || (isMobile && (legendVisible || downloadVisible || reportsVisible || attrSimpleOpen));
 
   return (
     <div className="flex flex-col h-screen">
@@ -90,6 +84,8 @@ const Home = () => {
         onToggleDownload={() => setDownloadVisible(v => !v)}
         attrSimpleOpen={attrSimpleOpen}
         onToggleAttrSimple={() => setAttrSimpleOpen(v => !v)}
+        reportsVisible={reportsVisible}
+        onToggleReports={() => setReportsVisible(v => !v)}
         onCloseAll={closeAllPanels}
       />
 
@@ -109,6 +105,8 @@ const Home = () => {
                 legendVisible={legendVisible}
                 downloadVisible={downloadVisible}
                 attrVisible={attrSimpleOpen}
+                reportsVisible={reportsVisible}
+                onToggleLayer={handleToggleLayer}
                 sidebarOpen={sidebarOpen}
                 footerHidden={footerHidden}
               />

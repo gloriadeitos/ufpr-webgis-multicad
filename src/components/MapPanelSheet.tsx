@@ -16,20 +16,23 @@ import {
     LegendContent,
     DownloadContent,
     AttrContent,
+    ReportsContent,
     tabLabels,
 } from './panel/PanelContent';
 
 interface MapPanelSheetProps {
     layers: LayerConfig[];
     layerVisibility: Record<string, boolean>;
+    onToggleLayer?: (id: string) => void;
     legendVisible: boolean;
     downloadVisible: boolean;
     attrVisible?: boolean;
+    reportsVisible?: boolean;
 }
 
-const MapPanelSheet = ({ layers, layerVisibility, legendVisible, downloadVisible, attrVisible }: MapPanelSheetProps) => {
+const MapPanelSheet = ({ layers, layerVisibility, onToggleLayer, legendVisible, downloadVisible, attrVisible, reportsVisible }: MapPanelSheetProps) => {
     const { activePanels, effectiveTab, setActiveTab, showTabs } = usePanelTabs({
-        legendVisible, downloadVisible, attrVisible,
+        legendVisible, downloadVisible, attrVisible, reportsVisible,
     });
     const [open, setOpen] = useState(true);
 
@@ -99,12 +102,14 @@ const MapPanelSheet = ({ layers, layerVisibility, legendVisible, downloadVisible
                             activePanels={activePanels}
                             effectiveTab={effectiveTab}
                             onTabChange={setActiveTab}
+                            fluid
                         />
                     )}
 
                     {effectiveTab === 'attr' && <AttrContent layers={layers} fluid />}
                     {effectiveTab === 'legend' && <LegendContent layers={visibleLayers} />}
-                    {effectiveTab === 'download' && <DownloadContent layers={downloadableLayers} fluid />}
+                    {effectiveTab === 'download' && <DownloadContent layers={downloadableLayers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} fluid />}
+                    {effectiveTab === 'reports' && <ReportsContent fluid />}
                 </div>
             )}
         </div>

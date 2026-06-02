@@ -31,6 +31,8 @@ import {
     faCopy,
     faCheck,
     faQrcode,
+    faFilePdf,
+    faBook,
 } from '@fortawesome/free-solid-svg-icons';
 
 export {
@@ -74,4 +76,6 @@ export {
     faCopy,
     faCheck,
     faQrcode,
+    faFilePdf,
+    faBook,
 };

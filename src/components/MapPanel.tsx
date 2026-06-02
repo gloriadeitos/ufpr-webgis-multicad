@@ -12,19 +12,22 @@ import {
     LegendContent,
     DownloadContent,
     AttrContent,
+    ReportsContent,
 } from './panel/PanelContent';
 
 interface MapPanelProps {
     layers: LayerConfig[];
     layerVisibility: Record<string, boolean>;
+    onToggleLayer?: (id: string) => void;
     legendVisible: boolean;
     downloadVisible: boolean;
     attrVisible?: boolean;
+    reportsVisible?: boolean;
 }
 
-const MapPanel = ({ layers, layerVisibility, legendVisible, downloadVisible, attrVisible }: MapPanelProps) => {
+const MapPanel = ({ layers, layerVisibility, onToggleLayer, legendVisible, downloadVisible, attrVisible, reportsVisible }: MapPanelProps) => {
     const { activePanels, effectiveTab, setActiveTab, showTabs } = usePanelTabs({
-        legendVisible, downloadVisible, attrVisible,
+        legendVisible, downloadVisible, attrVisible, reportsVisible,
     });
 
     if (activePanels.length === 0) return null;
@@ -46,7 +49,7 @@ const MapPanel = ({ layers, layerVisibility, legendVisible, downloadVisible, att
             borderRadius: '14px',
             overflow: 'hidden',
             minWidth: isAttr ? '0' : '160px',
-            pointerEvents: (downloadVisible || attrVisible) ? 'auto' : 'none',
+            pointerEvents: (downloadVisible || attrVisible || reportsVisible) ? 'auto' : 'none',
         }}>
             {showTabs && (
                 <TabBar
@@ -56,9 +59,10 @@ const MapPanel = ({ layers, layerVisibility, legendVisible, downloadVisible, att
                 />
             )}
 
-            {effectiveTab === 'attr'     && <AttrContent layers={layers} />}
-            {effectiveTab === 'legend'   && <LegendContent layers={visibleLayers} />}
-            {effectiveTab === 'download' && <DownloadContent layers={downloadableLayers} />}
+            {effectiveTab === 'attr' && <AttrContent layers={layers} />}
+            {effectiveTab === 'legend' && <LegendContent layers={visibleLayers} />}
+            {effectiveTab === 'download' && <DownloadContent layers={downloadableLayers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} />}
+            {effectiveTab === 'reports' && <ReportsContent />}
         </div>
     );
 };

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { FontAwesomeIcon, faLandmark, faUsers, faList, faDownload, faTable, faBars } from '../utils/Icons';
+import { FontAwesomeIcon, faLandmark, faUsers, faList, faLayerGroup, faTable, faBars, faBook } from '../utils/Icons';
 import MapLayerGallery from './MapLayerGallery';
 import ShareMenu from './ShareMenu';
 
@@ -16,6 +16,8 @@ interface HeaderProps {
   onToggleDownload: () => void;
   attrSimpleOpen: boolean;
   onToggleAttrSimple: () => void;
+  reportsVisible: boolean;
+  onToggleReports: () => void;
   onCloseAll: () => void;
 }
 
@@ -31,6 +33,8 @@ const Header = ({
   onToggleDownload,
   attrSimpleOpen,
   onToggleAttrSimple,
+  reportsVisible,
+  onToggleReports,
   onCloseAll,
 }: HeaderProps) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -55,12 +59,13 @@ const Header = ({
     return () => document.removeEventListener('mousedown', handler);
   }, [mobileMenuOpen]);
 
-  const anyActive = legendVisible || downloadVisible || attrSimpleOpen;
+  const anyActive = legendVisible || downloadVisible || attrSimpleOpen || reportsVisible;
 
   const menuItems = [
     { label: 'Legenda', icon: faList, active: legendVisible, onToggle: onToggleLegend },
-    { label: 'Download', icon: faDownload, active: downloadVisible, onToggle: onToggleDownload },
+    { label: 'Camadas', icon: faLayerGroup, active: downloadVisible, onToggle: onToggleDownload },
     { label: 'Atributos', icon: faTable, active: attrSimpleOpen, onToggle: onToggleAttrSimple },
+    { label: 'Relatórios', icon: faBook, active: reportsVisible, onToggle: onToggleReports },
     { label: 'Equipe', icon: faUsers, active: false, onToggle: () => { onCloseAll(); setMobileMenuOpen(false); onToggleSidebar(); } },
   ];
 
@@ -99,9 +104,9 @@ const Header = ({
           <button
             onClick={onToggleDownload}
             className={`flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-150 ${downloadVisible ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 hover:bg-gray-200 text-gray-600'}`}
-            title="Download de camadas"
+            title="Camadas"
           >
-            <FontAwesomeIcon icon={faDownload} className="text-sm" />
+            <FontAwesomeIcon icon={faLayerGroup} className="text-sm" />
           </button>
           <button
             onClick={onToggleLegend}
@@ -109,6 +114,13 @@ const Header = ({
             title="Legenda"
           >
             <FontAwesomeIcon icon={faList} className="text-sm" />
+          </button>
+          <button
+            onClick={onToggleReports}
+            className={`flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-150 ${reportsVisible ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 hover:bg-gray-200 text-gray-600'}`}
+            title="Relatórios"
+          >
+            <FontAwesomeIcon icon={faBook} className="text-sm" />
           </button>
           <button
             onClick={() => { onCloseAll(); setMobileMenuOpen(false); onToggleSidebar(); }}
@@ -129,8 +141,7 @@ const Header = ({
             isOpen={mapGalleryOpen}
             onToggle={onMapGalleryToggle}
           />
-          <ShareMenu onOpen={() => { onCloseAll(); setMobileMenuOpen(false); }}
-          />
+          <ShareMenu onOpen={() => { onCloseAll(); setMobileMenuOpen(false); }} />
           {/* Botão hambúrguer */}
           <button
             ref={hamburgerRef}
