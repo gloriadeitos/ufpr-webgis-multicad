@@ -179,7 +179,7 @@ export const DownloadContent = ({ layers, layerVisibility, onToggleLayer, fluid 
                         return (
                             <div key={layer.id} style={{
                                 display: 'flex', alignItems: 'center', gap: fluid ? '14px' : '8px',
-                                width: '100%', padding: fluid ? '10px 18px' : '4px 14px',
+                                width: '100%', padding: fluid ? '10px 12px 10px 18px' : '4px 10px 4px 14px',
                                 background: menuOpen
                                     ? 'rgba(59,130,246,0.08)'
                                     : (fluid ? 'rgba(0,0,0,0.03)' : 'none'),

@@ -18,6 +18,7 @@ import { getRenderPixel } from 'ol/render';
 import proj4 from 'proj4';
 import { register } from 'ol/proj/proj4';
 import MapPanel from './MapPanel';
+import { FontAwesomeIcon, faEye, faEyeSlash } from '../utils/Icons';
 import MapPanelSheet from './MapPanelSheet';
 import { useBreakpoint } from '../hooks/useBreakpoint';
 import Draw from 'ol/interaction/Draw';
@@ -1119,7 +1120,7 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
 
     const pct = `${swipeX * 100}%`;
     return (
-        <div ref={containerRef} style={{ position: 'absolute', inset: 0, zIndex: 500, pointerEvents: 'none' }}>
+        <div ref={containerRef} style={{ position: 'absolute', inset: 0, zIndex: 10, pointerEvents: 'none' }}>
             {/* linha divisória */}
             <div style={{
                 position: 'absolute', top: 0, bottom: 0,
@@ -1174,19 +1175,20 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
                         const on = ippucVis[g.id];
                         const color = redMode ? g.redColor : g.defColor;
                         return (
-                            <label key={g.id} style={{ display: 'flex', alignItems: 'center', gap: '7px', cursor: 'pointer', opacity: on ? 1 : 0.42, transition: 'opacity 0.15s' }}>
+                            <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: '7px', cursor: 'pointer', opacity: on ? 1 : 0.42, transition: 'opacity 0.15s' }} onClick={() => setIppucVis(v => ({ ...v, [g.id]: !v[g.id] }))}>
                                 {g.type === 'line'
                                     ? <div style={{ width: '18px', height: '3px', borderRadius: '2px', background: color, flexShrink: 0 }} />
                                     : <div style={{ width: '14px', height: '14px', borderRadius: '3px', background: color + '55', border: `1.5px solid ${color}`, flexShrink: 0 }} />
                                 }
                                 <span style={{ fontSize: '11px', fontWeight: 500, color: '#1c1c1e', fontFamily: '-apple-system,sans-serif', flex: 1 }}>{g.label}</span>
-                                <input
-                                    type="checkbox"
-                                    checked={on}
-                                    onChange={() => setIppucVis(v => ({ ...v, [g.id]: !v[g.id] }))}
-                                    style={{ width: '13px', height: '13px', cursor: 'pointer', flexShrink: 0 }}
-                                />
-                            </label>
+                                <button
+                                    onClick={e => { e.stopPropagation(); setIppucVis(v => ({ ...v, [g.id]: !v[g.id] })); }}
+                                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px 3px', color: on ? '#3b82f6' : '#c7c7cc', fontSize: '11px', display: 'flex', alignItems: 'center', flexShrink: 0 }}
+                                    title={on ? 'Ocultar camada' : 'Mostrar camada'}
+                                >
+                                    <FontAwesomeIcon icon={on ? faEye : faEyeSlash} />
+                                </button>
+                            </div>
                         );
                     })}
                 </div>
