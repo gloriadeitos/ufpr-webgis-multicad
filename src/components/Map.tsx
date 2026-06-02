@@ -44,6 +44,8 @@ export interface LayerConfig {
     type?: 'geojson' | 'raster' | 'tiles';
     url?: string;
     opacity?: number;
+    downloadOnly?: boolean;
+    extraDownloads?: { label: string; file: string }[];
     tileUrl?: string;
     minZoom?: number;
     maxZoom?: number;
@@ -71,19 +73,27 @@ const detectNeedsReproject = (geojson: any): boolean => {
 
 
 // Estilos para features — fill com 33% de opacidade (igual à legenda: color + '55')
-const getFeatureStyle = (color: string, geometryType?: string): Style => {
+const getFeatureStyle = (color: string, geometryType?: string): Style | Style[] => {
     if (geometryType === 'line') {
         return new Style({
             stroke: new Stroke({ color, width: 2 }),
         });
     } else if (geometryType === 'point') {
-        return new Style({
-            image: new CircleStyle({
-                radius: 6,
-                fill: new Fill({ color: color + '55' }),
-                stroke: new Stroke({ color, width: 2 }),
+        return [
+            new Style({
+                image: new CircleStyle({
+                    radius: 7,
+                    fill: new Fill({ color: color + '55' }),
+                    stroke: new Stroke({ color, width: 2 }),
+                }),
             }),
-        });
+            new Style({
+                image: new CircleStyle({
+                    radius: 2.5,
+                    fill: new Fill({ color }),
+                }),
+            }),
+        ];
     } else {
         return new Style({
             stroke: new Stroke({ color, width: 2 }),
@@ -1007,7 +1017,7 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
             <DrawingToolbar map={olMap} hidden={sidebarOpen} />
             {!isMobile && <CoordsListener map={olMap} onMove={handleCoordsMove} onOut={handleCoordsOut} />}
 
-            {layers.map(layer => (
+            {layers.filter(l => !l.downloadOnly).map(layer => (
                 layer.type === 'tiles'
                     ? <TileLayerComp key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} />
                     : layer.type === 'raster'

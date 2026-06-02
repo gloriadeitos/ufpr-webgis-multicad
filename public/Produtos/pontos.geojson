@@ -1,0 +1,16 @@
+﻿{ "type": "FeatureCollection", "features": [
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [, , 918.205] }, "properties": { "Name": "AP01", "Type": "Control Point", "Elevation": 918.205 } },
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [, , 918.951] }, "properties": { "Name": "AP02", "Type": "Check Point", "Elevation": 918.951 } },
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [, , 919.056] }, "properties": { "Name": "AP03", "Type": "Control Point", "Elevation": 919.056 } },
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [, , 918.375] }, "properties": { "Name": "AP04", "Type": "Check Point", "Elevation": 918.375 } },
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [, , 917.251] }, "properties": { "Name": "AP05", "Type": "Control Point", "Elevation": 917.251 } },
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [, , 916.519] }, "properties": { "Name": "AP06", "Type": "Control Point", "Elevation": 916.519 } },
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [, , 915.929] }, "properties": { "Name": "AP07", "Type": "Control Point", "Elevation": 915.929 } },
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [, , 915.054] }, "properties": { "Name": "AP08", "Type": "Check Point", "Elevation": 915.054 } },
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [, , 914.308] }, "properties": { "Name": "AP09", "Type": "Control Point", "Elevation": 914.308 } },
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [, , 913.676] }, "properties": { "Name": "AP10", "Type": "Check Point", "Elevation": 913.676 } },
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [, , 914.331] }, "properties": { "Name": "AP11", "Type": "Control Point", "Elevation": 914.331 } },
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [, , 915.998] }, "properties": { "Name": "AP12", "Type": "Control Point", "Elevation": 915.998 } },
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [, , 916.57] }, "properties": { "Name": "AP13", "Type": "Control Point", "Elevation": 916.57 } },
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [, , 917.095] }, "properties": { "Name": "AP14", "Type": "Check Point", "Elevation": 917.095 } }
+] }

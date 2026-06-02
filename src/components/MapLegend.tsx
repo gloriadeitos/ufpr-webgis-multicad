@@ -63,6 +63,11 @@ const MapLegend = ({ layers, layerVisibility }: MapLegendProps) => {
                                 {/* telhado laranja */}
                                 <rect x="12" y="10" width="4" height="4" fill="#d97040" />
                             </svg>
+                        ) : layer.geometryType === 'point' ? (
+                            <svg width="14" height="14" viewBox="0 0 14 14" style={{ flexShrink: 0 }}>
+                                <circle cx="7" cy="7" r="5.5" fill={layer.color + '55'} stroke={layer.color} strokeWidth="1.5" />
+                                <circle cx="7" cy="7" r="2" fill={layer.color} />
+                            </svg>
                         ) : layer.geometryType === 'line' ? (
                             <div style={{
                                 width: '18px',

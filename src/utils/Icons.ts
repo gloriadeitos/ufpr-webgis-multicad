@@ -33,6 +33,8 @@ import {
     faQrcode,
     faFilePdf,
     faBook,
+    faLocationDot,
+    faEllipsisVertical,
 } from '@fortawesome/free-solid-svg-icons';
 
 export {
@@ -78,4 +80,6 @@ export {
     faQrcode,
     faFilePdf,
     faBook,
+    faLocationDot,
+    faEllipsisVertical,
 };

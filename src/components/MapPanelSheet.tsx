@@ -43,7 +43,7 @@ const MapPanelSheet = ({ layers, layerVisibility, onToggleLayer, legendVisible, 
 
     if (activePanels.length === 0) return null;
 
-    const visibleLayers = layers.filter(l => layerVisibility[l.id] !== false);
+    const visibleLayers = layers.filter(l => !l.downloadOnly && layerVisibility[l.id] !== false);
     const downloadableLayers = layers.filter(l => l.file || l.url);
 
     return (

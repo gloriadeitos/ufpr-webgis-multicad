@@ -13,6 +13,7 @@ import {
   faBuilding,
   faTree,
   faPanorama,
+  faLocationDot,
 } from '../utils/Icons';
 
 const LAYERS: LayerDockItem[] = [
@@ -32,10 +33,13 @@ const LAYERS: LayerDockItem[] = [
     maxZoom: 23,
     color: '#F97316',
     icon: faPanorama,
+    extraDownloads: [{ label: 'GeoTIFF', file: 'https://github.com/gloriadeitos/ufpr-webgis-multicad/releases/download/ortofoto/ORTOFOTO.tif' }],
   },
+  { id: 'pontos_controle', label: 'Ponto de Controle', file: 'pontos_controle.geojson', color: '#EF4444', geometryType: 'point' as const, icon: faLocationDot, extraDownloads: [{ label: 'CSV', file: 'Pontos.csv' }, { label: 'KMZ', file: 'Pontos.kmz' }] },
+  { id: 'pontos_apoio', label: 'Ponto de Apoio', file: 'pontos_apoio.geojson', color: '#D946EF', geometryType: 'point' as const, icon: faLocationDot, extraDownloads: [{ label: 'CSV', file: 'Pontos.csv' }, { label: 'KMZ', file: 'Pontos.kmz' }] },
 ];
 
-const DEFAULT_VISIBLE = new Set(['lotes', 'edificacoes', 'eixo_de_rua', 'area_verde', 'ortofoto']);
+const DEFAULT_VISIBLE = new Set(['lotes', 'edificacoes', 'eixo_de_rua', 'area_verde', 'ortofoto', 'pontos_controle', 'pontos_apoio']);
 
 const Home = () => {
   const { isMobile } = useBreakpoint();
@@ -149,7 +153,7 @@ const Home = () => {
       </div>
 
       <Footer
-        layers={LAYERS}
+        layers={LAYERS.filter(l => !l.downloadOnly)}
         layerVisibility={layerVisibility}
         onToggleLayer={handleToggleLayer}
         baseLayer={baseLayer}

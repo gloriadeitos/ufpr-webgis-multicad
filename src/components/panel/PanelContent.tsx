@@ -7,7 +7,7 @@
 import { useState, useRef, useEffect } from 'react';
 import type { LayerConfig } from '../Map';
 import { sf } from '../../styles/tokens';
-import { FontAwesomeIcon, faFilePdf, faDownload, faEye, faEyeSlash } from '../../utils/Icons';
+import { FontAwesomeIcon, faFilePdf, faDownload, faEye, faEyeSlash, faEllipsisVertical } from '../../utils/Icons';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -112,6 +112,11 @@ export const LegendContent = ({ layers }: { layers: LayerConfig[] }) => (
                                 <rect x="0" y="6" width="18" height="2" fill="#888070" opacity="0.7" />
                                 <rect x="11" y="8" width="4" height="4" fill="#d97040" />
                             </svg>
+                        ) : layer.geometryType === 'point' ? (
+                            <svg width="14" height="14" viewBox="0 0 14 14">
+                                <circle cx="7" cy="7" r="5.5" fill={layer.color + '55'} stroke={layer.color} strokeWidth="1.5" />
+                                <circle cx="7" cy="7" r="2" fill={layer.color} />
+                            </svg>
                         ) : layer.geometryType === 'line'
                             ? <div style={{ width: '18px', height: '3px', borderRadius: '2px', background: layer.color }} />
                             : <div style={{ width: '18px', height: '14px', borderRadius: '3px', background: layer.color + '55', border: `1.5px solid ${layer.color}` }} />
@@ -126,56 +131,139 @@ export const LegendContent = ({ layers }: { layers: LayerConfig[] }) => (
 
 // ── Download content ──────────────────────────────────────────────────────────
 
+const downloadFile = (file: string) => {
+    const href = file.startsWith('http') ? file : `${import.meta.env.BASE_URL}Produtos/${encodeURIComponent(file)}`;
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = file.split('/').pop() || file;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+};
+
 export const DownloadContent = ({ layers, layerVisibility, onToggleLayer, fluid }: {
     layers: LayerConfig[];
     layerVisibility?: Record<string, boolean>;
     onToggleLayer?: (id: string) => void;
     fluid?: boolean;
-}) => (
-    <div style={{ padding: '10px 0' }}>
-        <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.08em', color: '#8e8e93', textTransform: 'uppercase', marginBottom: '8px', fontFamily: sf, padding: '0 14px' }}>
-            Camadas
+}) => {
+    const [openMenu, setOpenMenu] = useState<string | null>(null);
+
+    const openLayer = openMenu ? layers.find(l => l.id === openMenu) ?? null : null;
+    const openFormats: { label: string; file: string }[] = openLayer
+        ? [
+            ...(openLayer.file ? [{ label: 'GeoJSON', file: openLayer.file }] : []),
+            ...(openLayer.extraDownloads ?? []),
+        ]
+        : [];
+
+    const titleStyle: React.CSSProperties = {
+        fontSize: '10px', fontWeight: 600, letterSpacing: '0.08em',
+        color: '#8e8e93', textTransform: 'uppercase',
+        marginBottom: '8px', fontFamily: sf, padding: '0 14px',
+    };
+
+    return (
+        <div style={{ padding: '10px 0', display: 'flex', alignItems: 'stretch' }}>
+            {/* ── left: layer list ── */}
+            <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={titleStyle}>Camadas</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: fluid ? '6px' : '0', padding: fluid ? '0 10px' : '0' }}>
+                    {layers.map(layer => {
+                        const visible = layerVisibility ? layerVisibility[layer.id] !== false : true;
+                        const menuOpen = openMenu === layer.id;
+                        const formats: { label: string; file: string }[] = [
+                            ...(layer.file ? [{ label: 'GeoJSON', file: layer.file }] : []),
+                            ...(layer.extraDownloads ?? []),
+                        ];
+                        return (
+                            <div key={layer.id} style={{
+                                display: 'flex', alignItems: 'center', gap: fluid ? '14px' : '8px',
+                                width: '100%', padding: fluid ? '10px 18px' : '4px 14px',
+                                background: menuOpen
+                                    ? 'rgba(59,130,246,0.08)'
+                                    : (fluid ? 'rgba(0,0,0,0.03)' : 'none'),
+                                border: fluid
+                                    ? '1px solid ' + (menuOpen ? 'rgba(59,130,246,0.2)' : 'rgba(0,0,0,0.07)')
+                                    : 'none',
+                                borderRadius: fluid ? '14px' : '0',
+                                minHeight: fluid ? '56px' : undefined,
+                                boxSizing: 'border-box',
+                                transition: 'background 0.12s',
+                            }}
+                                onMouseEnter={e => { if (!menuOpen) e.currentTarget.style.background = 'rgba(0,0,0,0.07)'; }}
+                                onMouseLeave={e => { e.currentTarget.style.background = menuOpen ? 'rgba(59,130,246,0.08)' : (fluid ? 'rgba(0,0,0,0.03)' : 'none'); }}
+                            >
+                                <span style={{ fontSize: fluid ? '16px' : '12px', fontWeight: 600, color: '#1c1c1e', flex: 1, fontFamily: sf }}>{layer.label}</span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '2px', minWidth: fluid ? '52px' : '40px', justifyContent: 'flex-end' }}>
+                                    {onToggleLayer && (
+                                        <button onClick={() => onToggleLayer(layer.id)} style={{
+                                            background: 'none', border: 'none', cursor: 'pointer',
+                                            padding: fluid ? '5px' : '3px', color: visible ? '#3b82f6' : '#c7c7cc',
+                                            fontSize: fluid ? '14px' : '11px', display: 'flex', alignItems: 'center',
+                                        }} title={visible ? 'Ocultar camada' : 'Mostrar camada'}>
+                                            <FontAwesomeIcon icon={visible ? faEye : faEyeSlash} />
+                                        </button>
+                                    )}
+                                    {formats.length > 0 ? (
+                                        <button
+                                            onClick={() => setOpenMenu(menuOpen ? null : layer.id)}
+                                            style={{
+                                                background: menuOpen ? 'rgba(59,130,246,0.15)' : 'none',
+                                                border: 'none', cursor: 'pointer',
+                                                padding: fluid ? '5px 6px' : '3px 4px',
+                                                color: menuOpen ? '#3b82f6' : '#8e8e93',
+                                                fontSize: fluid ? '14px' : '11px',
+                                                display: 'flex', alignItems: 'center',
+                                                borderRadius: '6px',
+                                            }}
+                                            title="Opções de download"
+                                        >
+                                            <FontAwesomeIcon icon={faEllipsisVertical} />
+                                        </button>
+                                    ) : (
+                                        <span style={{ display: 'inline-block', width: fluid ? '26px' : '20px' }} />
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+            {/* ── right: download options column ── */}
+            {openMenu && openFormats.length > 0 && (
+                <div style={{
+                    display: 'flex', flexDirection: 'column',
+                    borderLeft: '1px solid rgba(0,0,0,0.09)',
+                    background: 'rgba(248,248,250,0.9)',
+                    minWidth: fluid ? '130px' : '100px',
+                    flexShrink: 0,
+                }}>
+                    <div style={{ ...titleStyle, padding: fluid ? '0 14px' : '0 10px' }}>Baixar</div>
+                    {openFormats.map(f => (
+                        <button
+                            key={f.file}
+                            onClick={() => { downloadFile(f.file); setOpenMenu(null); }}
+                            style={{
+                                display: 'flex', alignItems: 'center', gap: '7px',
+                                width: '100%', padding: fluid ? '9px 14px' : '6px 10px',
+                                background: 'none', border: 'none',
+                                cursor: 'pointer', textAlign: 'left', fontFamily: sf,
+                                fontSize: fluid ? '13px' : '11px', color: '#1c1c1e',
+                                boxSizing: 'border-box',
+                            }}
+                            onMouseEnter={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.06)')}
+                            onMouseLeave={e => (e.currentTarget.style.background = 'none')}
+                        >
+                            <FontAwesomeIcon icon={faDownload} style={{ color: '#8e8e93', fontSize: fluid ? '11px' : '9px', flexShrink: 0 }} />
+                            {f.label}
+                        </button>
+                    ))}
+                </div>
+            )}
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: fluid ? '6px' : '0', padding: fluid ? '0 10px' : '0' }}>
-            {layers.map(layer => {
-                const visible = layerVisibility ? layerVisibility[layer.id] !== false : true;
-                return (
-                    <div key={layer.id} style={{
-                        display: 'flex', alignItems: 'center', gap: fluid ? '14px' : '8px',
-                        width: '100%', padding: fluid ? '10px 18px' : '4px 14px',
-                        background: fluid ? 'rgba(0,0,0,0.03)' : 'none',
-                        border: fluid ? '1px solid rgba(0,0,0,0.07)' : 'none',
-                        borderRadius: fluid ? '14px' : '0',
-                        minHeight: fluid ? '56px' : undefined,
-                    }}
-                        onMouseEnter={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.07)')}
-                        onMouseLeave={e => (e.currentTarget.style.background = fluid ? 'rgba(0,0,0,0.03)' : 'none')}
-                    >
-                        <span style={{ fontSize: fluid ? '16px' : '12px', fontWeight: 600, color: '#1c1c1e', flex: 1, fontFamily: sf }}>{layer.label}</span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '2px', marginLeft: fluid ? '16px' : '12px' }}>
-                            <button onClick={() => downloadLayer(layer)} style={{
-                                background: 'none', border: 'none', cursor: 'pointer',
-                                padding: fluid ? '5px' : '3px', color: '#8e8e93',
-                                fontSize: fluid ? '15px' : '12px', display: 'flex', alignItems: 'center',
-                            }} title={`Baixar ${layer.label}`}>
-                                <FontAwesomeIcon icon={faDownload} />
-                            </button>
-                            {onToggleLayer && (
-                                <button onClick={() => onToggleLayer(layer.id)} style={{
-                                    background: 'none', border: 'none', cursor: 'pointer',
-                                    padding: fluid ? '5px' : '3px', color: visible ? '#3b82f6' : '#c7c7cc',
-                                    fontSize: fluid ? '14px' : '11px', display: 'flex', alignItems: 'center',
-                                }} title={visible ? 'Ocultar camada' : 'Mostrar camada'}>
-                                    <FontAwesomeIcon icon={visible ? faEye : faEyeSlash} />
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                );
-            })}
-        </div>
-    </div>
-);
+    );
+};
 
 // ── Reports content ───────────────────────────────────────────────────────────
 
