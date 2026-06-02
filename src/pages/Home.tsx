@@ -53,6 +53,7 @@ const Home = () => {
   const [attrTableOpen, setAttrTableOpen] = useState(false);
   const [attrSimpleOpen, setAttrSimpleOpen] = useState(false);
   const [attrTableHeight, setAttrTableHeight] = useState(220);
+  const [compareMode, setCompareMode] = useState(false);
   const [attrTableResizing, setAttrTableResizing] = useState(false);
   const [layerVisibility, setLayerVisibility] = useState<Record<string, boolean>>(
     Object.fromEntries(LAYERS.map(l => [l.id, DEFAULT_VISIBLE.has(l.id)]))
@@ -90,6 +91,8 @@ const Home = () => {
         onToggleAttrSimple={() => setAttrSimpleOpen(v => !v)}
         reportsVisible={reportsVisible}
         onToggleReports={() => setReportsVisible(v => !v)}
+        compareMode={compareMode}
+        onToggleCompare={() => setCompareMode(v => !v)}
         onCloseAll={closeAllPanels}
       />
 
@@ -113,6 +116,7 @@ const Home = () => {
                 onToggleLayer={handleToggleLayer}
                 sidebarOpen={sidebarOpen}
                 footerHidden={footerHidden}
+                compareMode={compareMode}
               />
             </div>
           </main>

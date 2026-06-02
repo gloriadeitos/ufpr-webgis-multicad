@@ -4,6 +4,14 @@ import { FontAwesomeIcon, faLandmark, faUsers, faList, faLayerGroup, faTable, fa
 import MapLayerGallery from './MapLayerGallery';
 import ShareMenu from './ShareMenu';
 
+const CompareIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+    <rect x="1" y="3" width="5.5" height="10" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
+    <rect x="9.5" y="3" width="5.5" height="10" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
+    <line x1="8" y1="2" x2="8" y2="14" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeDasharray="2 2" />
+  </svg>
+);
+
 interface HeaderProps {
   baseLayer: string;
   onBaseLayerChange: (layer: string) => void;
@@ -18,6 +26,8 @@ interface HeaderProps {
   onToggleAttrSimple: () => void;
   reportsVisible: boolean;
   onToggleReports: () => void;
+  compareMode: boolean;
+  onToggleCompare: () => void;
   onCloseAll: () => void;
 }
 
@@ -35,6 +45,8 @@ const Header = ({
   onToggleAttrSimple,
   reportsVisible,
   onToggleReports,
+  compareMode,
+  onToggleCompare,
   onCloseAll,
 }: HeaderProps) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -59,7 +71,8 @@ const Header = ({
     return () => document.removeEventListener('mousedown', handler);
   }, [mobileMenuOpen]);
 
-  const anyActive = legendVisible || downloadVisible || attrSimpleOpen || reportsVisible;
+  const anyActive = legendVisible || downloadVisible || attrSimpleOpen || reportsVisible || compareMode;
+
 
   const menuItems = [
     { label: 'Legenda', icon: faList, active: legendVisible, onToggle: onToggleLegend },
@@ -123,6 +136,13 @@ const Header = ({
             <FontAwesomeIcon icon={faBook} className="text-sm" />
           </button>
           <button
+            onClick={onToggleCompare}
+            className={`flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-150 ${compareMode ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 hover:bg-gray-200 text-gray-600'}`}
+            title="Comparar com Mapa Cadastral IPPUC"
+          >
+            <CompareIcon />
+          </button>
+          <button
             onClick={() => { onCloseAll(); setMobileMenuOpen(false); onToggleSidebar(); }}
             className="w-9 h-9 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 flex items-center justify-center transition-all duration-150"
             title="Equipe"
@@ -142,6 +162,13 @@ const Header = ({
             onToggle={onMapGalleryToggle}
           />
           <ShareMenu onOpen={() => { onCloseAll(); setMobileMenuOpen(false); }} />
+          <button
+            onClick={onToggleCompare}
+            className={`flex items-center justify-center w-11 h-11 rounded-xl transition-all duration-150 ${compareMode ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}
+            title="Comparar com Mapa Cadastral IPPUC"
+          >
+            <CompareIcon />
+          </button>
           {/* Botão hambúrguer */}
           <button
             ref={hamburgerRef}

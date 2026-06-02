@@ -7,12 +7,14 @@ import WebGLTileLayer from 'ol/layer/WebGLTile';
 import VectorLayer from 'ol/layer/Vector';
 import VectorSource from 'ol/source/Vector';
 import XYZ from 'ol/source/XYZ';
+import TileArcGISRest from 'ol/source/TileArcGISRest';
 import GeoTIFFSource from 'ol/source/GeoTIFF';
 import { fromLonLat, transform } from 'ol/proj';
 import { GeoJSON } from 'ol/format';
 import { Style, Stroke, Fill, Circle as CircleStyle } from 'ol/style';
 import { defaults as defaultControls } from 'ol/control';
 import Overlay from 'ol/Overlay';
+import { getRenderPixel } from 'ol/render';
 import proj4 from 'proj4';
 import { register } from 'ol/proj/proj4';
 import MapPanel from './MapPanel';
@@ -945,6 +947,269 @@ const CoordsPanel = ({ coords, collapsed, onToggle, hidden }: {
     );
 };
 
+// ─── Comparação de mapa (swipe) ───────────────────────────────────────────────
+const IPPUC_CADASTRAL_URL = 'https://geocuritiba.ippuc.org.br/server/rest/services/GeoCuritiba/Publico_GeoCuritiba_MapaCadastral/MapServer';
+const IPPUC_BASE_CART_URL = 'https://geocuritiba.ippuc.org.br/server/rest/services/GeoCuritiba/Publico_Interno_GeoCuritiba_BaseCartografica_para_MC/MapServer';
+
+// Extent aproximado da ortofoto (2 quadras) — [minLon, minLat, maxLon, maxLat] WGS84
+const ORTOFOTO_EXTENT_LONLAT = [-49.244, -25.467, -49.222, -25.449] as const;
+
+// Builds all IPPUC dynamic-layer JSON strings for a given color scheme
+function buildIppucLayerSets(red: boolean) {
+    const lq = red ? [220, 10, 0, 230] : [255, 210, 0, 230];  // quadras border
+    const lf = red ? [210, 10, 0, 45] : [255, 215, 0, 45];   // lotes fill
+    const ls = red ? [180, 0, 0, 235] : [230, 185, 0, 235];  // lotes stroke
+    const ac = red ? [255, 60, 60, 215] : [255, 20, 200, 210]; // arruamento
+    const df = red ? [175, 0, 0, 30] : [255, 220, 0, 25];   // diretriz fill
+    const ds = red ? [150, 0, 0, 170] : [210, 175, 0, 180];  // diretriz stroke
+    const ef = red ? [200, 0, 0, 60] : [0, 200, 255, 60];   // edificações fill
+    const es = red ? [160, 0, 0, 245] : [0, 160, 240, 245];  // edificações stroke
+    const vf = red ? [215, 60, 0, 55] : [120, 235, 0, 55];   // área verde fill
+    const vs = red ? [185, 30, 0, 225] : [85, 195, 0, 225];   // área verde stroke
+    const pf = red ? [255, 0, 80, 65] : [160, 80, 255, 65];  // piscina fill
+    const ps = red ? [220, 0, 50, 235] : [125, 45, 230, 235]; // piscina stroke
+    const jf = red ? [235, 120, 0, 45] : [185, 255, 50, 45];  // jardim fill
+    const js = red ? [200, 90, 0, 200] : [150, 220, 15, 200]; // jardim stroke
+    return {
+        cadastral: JSON.stringify([
+            { id: 0, source: { type: 'mapLayer', mapLayerId: 1 }, showLabels: false, drawingInfo: { renderer: { type: 'simple', symbol: { type: 'esriSFS', style: 'esriSFSNull', color: [0, 0, 0, 0], outline: { type: 'esriSLS', style: 'esriSLSSolid', color: [160, 160, 160, 100], width: 0.5 } } }, labelingInfo: [] } },
+            { id: 1, source: { type: 'mapLayer', mapLayerId: 2 }, showLabels: false, drawingInfo: { renderer: { type: 'simple', symbol: { type: 'esriSFS', style: 'esriSFSNull', color: [0, 0, 0, 0], outline: { type: 'esriSLS', style: 'esriSLSSolid', color: [150, 150, 150, 80], width: 0.5 } } }, labelingInfo: [] } },
+            { id: 2, source: { type: 'mapLayer', mapLayerId: 3 }, showLabels: false, drawingInfo: { renderer: { type: 'simple', symbol: { type: 'esriSFS', style: 'esriSFSNull', color: [0, 0, 0, 0], outline: { type: 'esriSLS', style: 'esriSLSSolid', color: [140, 140, 140, 60], width: 0.5 } } }, labelingInfo: [] } },
+            { id: 3, source: { type: 'mapLayer', mapLayerId: 17 }, showLabels: false, drawingInfo: { renderer: { type: 'simple', symbol: { type: 'esriSFS', style: 'esriSFSNull', color: [0, 0, 0, 0], outline: { type: 'esriSLS', style: 'esriSLSSolid', color: lq, width: 2.5 } } }, labelingInfo: [] } },
+            { id: 4, source: { type: 'mapLayer', mapLayerId: 15 }, showLabels: false, drawingInfo: { renderer: { type: 'simple', symbol: { type: 'esriSFS', style: 'esriSFSSolid', color: lf, outline: { type: 'esriSLS', style: 'esriSLSSolid', color: ls, width: 1.5 } } }, labelingInfo: [] } },
+            { id: 5, source: { type: 'mapLayer', mapLayerId: 13 }, showLabels: false, drawingInfo: { renderer: { type: 'simple', symbol: { type: 'esriSFS', style: 'esriSFSSolid', color: df, outline: { type: 'esriSLS', style: 'esriSLSSolid', color: ds, width: 1 } } }, labelingInfo: [] } },
+            { id: 6, source: { type: 'mapLayer', mapLayerId: 14 }, showLabels: false, drawingInfo: { renderer: { type: 'simple', symbol: { type: 'esriSFS', style: 'esriSFSSolid', color: df, outline: { type: 'esriSLS', style: 'esriSLSSolid', color: ds, width: 1 } } }, labelingInfo: [] } },
+            { id: 7, source: { type: 'mapLayer', mapLayerId: 22 }, showLabels: false, drawingInfo: { renderer: { type: 'simple', symbol: { type: 'esriSFS', style: 'esriSFSSolid', color: [220, 0, 0, 40], outline: { type: 'esriSLS', style: 'esriSLSSolid', color: [180, 0, 0, 200], width: 1 } } }, labelingInfo: [] } },
+            { id: 8, source: { type: 'mapLayer', mapLayerId: 38 }, showLabels: false, drawingInfo: { renderer: { type: 'simple', symbol: { type: 'esriSLS', style: 'esriSLSSolid', color: lq, width: 1.5 } }, labelingInfo: [] } },
+            { id: 9, source: { type: 'mapLayer', mapLayerId: 39 }, showLabels: false, drawingInfo: { renderer: { type: 'simple', symbol: { type: 'esriSLS', style: 'esriSLSSolid', color: lq, width: 2 } }, labelingInfo: [] } },
+        ]),
+        arruamento: JSON.stringify([
+            { id: 0, source: { type: 'mapLayer', mapLayerId: 11 }, showLabels: false, drawingInfo: { renderer: { type: 'simple', symbol: { type: 'esriSLS', style: 'esriSLSSolid', color: ac, width: 1.5 } }, labelingInfo: [] } },
+        ]),
+        edificacoes: JSON.stringify([
+            { id: 0, source: { type: 'mapLayer', mapLayerId: 62 }, showLabels: false, drawingInfo: { renderer: { type: 'simple', symbol: { type: 'esriSFS', style: 'esriSFSSolid', color: ef, outline: { type: 'esriSLS', style: 'esriSLSSolid', color: es, width: 1.5 } } }, labelingInfo: [] } },
+        ]),
+        areaVerde: JSON.stringify([
+            { id: 0, source: { type: 'mapLayer', mapLayerId: 57 }, showLabels: false, drawingInfo: { renderer: { type: 'simple', symbol: { type: 'esriSFS', style: 'esriSFSSolid', color: vf, outline: { type: 'esriSLS', style: 'esriSLSSolid', color: vs, width: 1 } } }, labelingInfo: [] } },
+        ]),
+        piscina: JSON.stringify([
+            { id: 0, source: { type: 'mapLayer', mapLayerId: 14 }, showLabels: false, drawingInfo: { renderer: { type: 'simple', symbol: { type: 'esriSFS', style: 'esriSFSSolid', color: pf, outline: { type: 'esriSLS', style: 'esriSLSSolid', color: ps, width: 1 } } }, labelingInfo: [] } },
+        ]),
+        jardim: JSON.stringify([
+            { id: 0, source: { type: 'mapLayer', mapLayerId: 59 }, showLabels: false, drawingInfo: { renderer: { type: 'simple', symbol: { type: 'esriSFS', style: 'esriSFSSolid', color: jf, outline: { type: 'esriSLS', style: 'esriSLSSolid', color: js, width: 0.8 } } }, labelingInfo: [] } },
+        ]),
+    };
+}
+
+// Legend group definitions — two color schemes
+const IPPUC_GROUPS = [
+    { id: 'cadastral', label: 'Lotes / Quadras', defColor: '#FFD700', redColor: '#DC0A00', type: 'polygon' as const },
+    { id: 'arruamento', label: 'Arruamento', defColor: '#FF14C8', redColor: '#FF3C3C', type: 'line' as const },
+    { id: 'edificacoes', label: 'Edificações', defColor: '#00C8FF', redColor: '#C80000', type: 'polygon' as const },
+    { id: 'areaVerde', label: 'Área Verde', defColor: '#78EB00', redColor: '#DC3C00', type: 'polygon' as const },
+    { id: 'piscina', label: 'Piscina', defColor: '#A050FF', redColor: '#FF0050', type: 'polygon' as const },
+    { id: 'jardim', label: 'Jardim', defColor: '#B9FF32', redColor: '#F07800', type: 'polygon' as const },
+] as const;
+
+type IppucVisKey = typeof IPPUC_GROUPS[number]['id'];
+type IppucVis = Record<IppucVisKey, boolean>;
+
+const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; active: boolean; panelOpen?: boolean }) => {
+    const swipeXRef = useRef(0.5);
+    const [swipeX, setSwipeXState] = useState(0.5);
+    const containerRef = useRef<HTMLDivElement>(null);
+    const ippucLayersRef = useRef<Partial<Record<IppucVisKey, TileLayer<TileArcGISRest>>>>({});
+    const [ippucVis, setIppucVis] = useState<IppucVis>({
+        cadastral: true, arruamento: true, edificacoes: true, areaVerde: true, piscina: true, jardim: true,
+    });
+    const [redMode, setRedMode] = useState(false);
+    const ippucVisRef = useRef(ippucVis);
+    ippucVisRef.current = ippucVis;
+
+    const updateSwipe = useCallback((ratio: number) => {
+        swipeXRef.current = ratio;
+        setSwipeXState(ratio);
+        map?.render();
+    }, [map]);
+
+    useEffect(() => {
+        if (!map || !active) return;
+        const sets = buildIppucLayerSets(redMode);
+
+        const makeLayer = (url: string, dynamicLayers: string, zIndex: number) => {
+            const layer = new TileLayer({
+                source: new TileArcGISRest({ url, params: { dynamicLayers } }),
+                zIndex,
+            });
+            layer.on('prerender', (event: any) => {
+                const ctx = event.context as CanvasRenderingContext2D;
+                const mapSize = map.getSize()!;
+                const swipeXPx = mapSize[0] * swipeXRef.current;
+                const [minLon, minLat, maxLon, maxLat] = ORTOFOTO_EXTENT_LONLAT;
+                const sw = map.getPixelFromCoordinate(fromLonLat([minLon, minLat]));
+                const ne = map.getPixelFromCoordinate(fromLonLat([maxLon, maxLat]));
+                const left = Math.max(swipeXPx, sw ? sw[0] : 0);
+                const right = Math.min(mapSize[0], ne ? ne[0] : mapSize[0]);
+                const top = Math.max(0, ne ? ne[1] : 0);
+                const bottom = Math.min(mapSize[1], sw ? sw[1] : mapSize[1]);
+                const tl = getRenderPixel(event, [left, top]);
+                const tr = getRenderPixel(event, [right, top]);
+                const br = getRenderPixel(event, [right, bottom]);
+                const bl = getRenderPixel(event, [left, bottom]);
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(tl[0], tl[1]); ctx.lineTo(tr[0], tr[1]);
+                ctx.lineTo(br[0], br[1]); ctx.lineTo(bl[0], bl[1]);
+                ctx.closePath(); ctx.clip();
+            });
+            layer.on('postrender', (event: any) => {
+                (event.context as CanvasRenderingContext2D).restore();
+            });
+            map.addLayer(layer);
+            return layer;
+        };
+
+        const layers: Partial<Record<IppucVisKey, TileLayer<TileArcGISRest>>> = {
+            cadastral: makeLayer(IPPUC_CADASTRAL_URL, sets.cadastral, 5),
+            arruamento: makeLayer(IPPUC_CADASTRAL_URL, sets.arruamento, 5),
+            edificacoes: makeLayer(IPPUC_BASE_CART_URL, sets.edificacoes, 6),
+            areaVerde: makeLayer(IPPUC_BASE_CART_URL, sets.areaVerde, 6),
+            piscina: makeLayer(IPPUC_BASE_CART_URL, sets.piscina, 6),
+            jardim: makeLayer(IPPUC_BASE_CART_URL, sets.jardim, 6),
+        };
+        ippucLayersRef.current = layers;
+        // Apply current visibility immediately to newly created layers
+        (Object.keys(ippucVisRef.current) as IppucVisKey[]).forEach(k => {
+            layers[k]?.setVisible(ippucVisRef.current[k]);
+        });
+
+        return () => {
+            Object.values(layers).forEach(l => { map.removeLayer(l!); l!.dispose(); });
+            ippucLayersRef.current = {};
+        };
+    }, [map, active, redMode]);
+
+    // Sync visibility state → OL layer visibility
+    useEffect(() => {
+        (Object.keys(ippucVis) as IppucVisKey[]).forEach(k => {
+            ippucLayersRef.current[k]?.setVisible(ippucVis[k]);
+        });
+        map?.render();
+    }, [ippucVis, map]);
+
+    const onPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+        const startClientX = e.clientX;
+        const containerWidth = containerRef.current?.getBoundingClientRect().width ?? 1;
+        const startRatio = swipeXRef.current;
+
+        const onMove = (me: PointerEvent) => {
+            const delta = (me.clientX - startClientX) / containerWidth;
+            updateSwipe(Math.max(0.05, Math.min(0.95, startRatio + delta)));
+        };
+        const onUp = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        e.preventDefault();
+    }, [updateSwipe]);
+
+    if (!active) return null;
+
+    const pct = `${swipeX * 100}%`;
+    return (
+        <div ref={containerRef} style={{ position: 'absolute', inset: 0, zIndex: 500, pointerEvents: 'none' }}>
+            {/* linha divisória */}
+            <div style={{
+                position: 'absolute', top: 0, bottom: 0,
+                left: pct, transform: 'translateX(-50%)',
+                width: '2px',
+                background: 'rgba(255,255,255,0.92)',
+                boxShadow: '0 0 8px rgba(0,0,0,0.45)',
+                pointerEvents: 'none',
+            }} />
+            {/* alça de arraste */}
+            <div
+                onPointerDown={onPointerDown}
+                style={{
+                    position: 'absolute', top: '50%', left: pct,
+                    transform: 'translate(-50%, -50%)',
+                    width: '44px', height: '44px', borderRadius: '50%',
+                    background: '#fff',
+                    boxShadow: '0 2px 14px rgba(0,0,0,0.28), 0 1px 4px rgba(0,0,0,0.14)',
+                    cursor: 'ew-resize', pointerEvents: 'auto',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    userSelect: 'none', touchAction: 'none',
+                }}
+            >
+                <svg width="22" height="12" viewBox="0 0 22 12" fill="none">
+                    <path d="M5 6H1M1 6L3.5 3.5M1 6L3.5 8.5" stroke="#555" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M17 6H21M21 6L18.5 3.5M21 6L18.5 8.5" stroke="#555" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                    <line x1="11" y1="1" x2="11" y2="11" stroke="#bbb" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+            </div>
+            {/* legenda IPPUC — painel direito, abaixo da legenda principal se aberta */}
+            <div style={{
+                position: 'absolute',
+                top: panelOpen ? 275 : 16,
+                right: 12,
+                background: 'rgba(255,255,255,0.88)',
+                backdropFilter: 'blur(16px)',
+                WebkitBackdropFilter: 'blur(16px)',
+                border: '1px solid rgba(0,0,0,0.09)',
+                borderRadius: '12px',
+                padding: '8px 12px',
+                boxShadow: '0 4px 20px rgba(0,0,0,0.13)',
+                pointerEvents: 'auto',
+                minWidth: '152px',
+                userSelect: 'none',
+                transition: 'top 0.2s',
+            }}>
+                <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.09em', color: '#8e8e93', textTransform: 'uppercase', marginBottom: '6px', fontFamily: '-apple-system,sans-serif' }}>
+                    Mapa Cadastral IPPUC
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                    {IPPUC_GROUPS.map(g => {
+                        const on = ippucVis[g.id];
+                        const color = redMode ? g.redColor : g.defColor;
+                        return (
+                            <label key={g.id} style={{ display: 'flex', alignItems: 'center', gap: '7px', cursor: 'pointer', opacity: on ? 1 : 0.42, transition: 'opacity 0.15s' }}>
+                                {g.type === 'line'
+                                    ? <div style={{ width: '18px', height: '3px', borderRadius: '2px', background: color, flexShrink: 0 }} />
+                                    : <div style={{ width: '14px', height: '14px', borderRadius: '3px', background: color + '55', border: `1.5px solid ${color}`, flexShrink: 0 }} />
+                                }
+                                <span style={{ fontSize: '11px', fontWeight: 500, color: '#1c1c1e', fontFamily: '-apple-system,sans-serif', flex: 1 }}>{g.label}</span>
+                                <input
+                                    type="checkbox"
+                                    checked={on}
+                                    onChange={() => setIppucVis(v => ({ ...v, [g.id]: !v[g.id] }))}
+                                    style={{ width: '13px', height: '13px', cursor: 'pointer', flexShrink: 0 }}
+                                />
+                            </label>
+                        );
+                    })}
+                </div>
+                <button
+                    onClick={() => setRedMode(r => !r)}
+                    style={{
+                        marginTop: '8px', width: '100%',
+                        padding: '4px 8px', fontSize: '10px', fontWeight: 600,
+                        borderRadius: '8px',
+                        border: '1px solid ' + (redMode ? '#BB0000' : 'rgba(0,0,0,0.14)'),
+                        background: redMode ? 'rgba(190,0,0,0.10)' : 'rgba(0,0,0,0.04)',
+                        color: redMode ? '#BB0000' : '#777',
+                        cursor: 'pointer', fontFamily: '-apple-system,sans-serif',
+                        letterSpacing: '0.03em',
+                    }}
+                >
+                    {redMode ? '● Tons de Vermelho' : '○ Tons de Vermelho'}
+                </button>
+            </div>
+        </div>
+    );
+};
+
 // ─── Componente principal Map ─────────────────────────────────────────────────
 interface MapProps {
     baseLayer: string;
@@ -957,9 +1222,10 @@ interface MapProps {
     onToggleLayer?: (id: string) => void;
     sidebarOpen?: boolean;
     footerHidden?: boolean;
+    compareMode?: boolean;
 }
 
-const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false, attrVisible = false, reportsVisible = false, onToggleLayer, sidebarOpen = false, footerHidden = true }: MapProps) => {
+const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false, attrVisible = false, reportsVisible = false, onToggleLayer, sidebarOpen = false, footerHidden = true, compareMode = false }: MapProps) => {
     const mapRef = useRef<HTMLDivElement>(null);
     const olMapRef = useRef<OLMap | null>(null);
     const [olMap, setOlMap] = useState<OLMap | null>(null);
@@ -1024,6 +1290,8 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
                         ? <GeoTIFFLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} onLoadingChange={setRasterLoading} />
                         : <GeoJSONLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} />
             ))}
+
+            <SwipeCompare map={olMap} active={compareMode} panelOpen={!isMobile && (legendVisible || downloadVisible || attrVisible || reportsVisible)} />
 
             {!isMobile && <CoordsPanel coords={cursorCoords} collapsed={coordsCollapsed} onToggle={() => setCoordsCollapsed(c => !c)} hidden={sidebarOpen} />}
 
