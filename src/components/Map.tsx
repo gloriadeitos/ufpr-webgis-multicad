@@ -1060,7 +1060,7 @@ const IPPUC_FILES: Record<string, { file: string; zIndex: number }> = {
     arruamento: { file: 'ippuc_arruamento.geojson', zIndex: 5 },
     edificacoes: { file: 'ippuc_edificacoes.geojson', zIndex: 6 },
     piscina: { file: 'ippuc_piscina.geojson', zIndex: 6 },
-    jardim: { file: 'ippuc_jardim.geojson', zIndex: 6 },
+    area_verde: { file: 'ippuc_area_verde.geojson', zIndex: 6 },
 };
 
 // Retorna Style OL para cada camada IPPUC (normal ou tons de vermelho)
@@ -1071,7 +1071,7 @@ function buildIppucStyle(key: string, red: boolean): Style {
         arruamento: { fill: red ? [0, 0, 0, 0] : [0, 0, 0, 0], stroke: red ? [255, 60, 60, 235] : [251, 191, 36, 235], strokeW: 2.5 },
         edificacoes: { fill: red ? [200, 0, 0, 120] : [210, 210, 210, 200], stroke: red ? [160, 0, 0, 245] : [160, 160, 160, 245], strokeW: 1.5 },
         piscina: { fill: red ? [255, 0, 80, 120] : [5, 154, 180, 200], stroke: red ? [220, 0, 50, 235] : [5, 154, 180, 245], strokeW: 1.5 },
-        jardim: { fill: red ? [235, 120, 0, 120] : [14, 122, 52, 200], stroke: red ? [200, 90, 0, 230] : [14, 122, 52, 240], strokeW: 1 },
+        area_verde: { fill: red ? [235, 120, 0, 120] : [14, 122, 52, 200], stroke: red ? [200, 90, 0, 230] : [14, 122, 52, 240], strokeW: 1 },
     };
     const p = pal[key] ?? pal.edificacoes;
     return new Style({
@@ -1086,7 +1086,7 @@ const IPPUC_GROUPS = [
     { id: 'arruamento', label: 'Arruamento', defColor: '#FBBF24', redColor: '#FF3C3C', type: 'line' as const },
     { id: 'edificacoes', label: 'Edificações', defColor: '#D2D2D2', redColor: '#C80000', type: 'polygon' as const },
     { id: 'piscina', label: 'Piscina', defColor: '#059AB4', redColor: '#FF0050', type: 'polygon' as const },
-    { id: 'jardim', label: 'Jardim', defColor: '#0E7A34', redColor: '#F07800', type: 'polygon' as const },
+    { id: 'area_verde', label: 'Área Verde', defColor: '#0E7A34', redColor: '#F07800', type: 'polygon' as const },
 ] as const;
 
 type IppucVisKey = typeof IPPUC_GROUPS[number]['id'];
@@ -1100,7 +1100,7 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
     const ortoimgLayerRef = useRef<TileLayer<XYZ> | null>(null);
     const swipeCtx = useContext(SwipeContext);
     const [ippucVis, setIppucVis] = useState<IppucVis>({
-        cadastral: true, arruamento: true, edificacoes: true, piscina: true, jardim: true,
+        cadastral: true, arruamento: true, edificacoes: true, piscina: true, area_verde: true,
     });
     const [redMode, setRedMode] = useState(false);
     const ippucVisRef = useRef(ippucVis);
