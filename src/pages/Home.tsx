@@ -8,7 +8,6 @@ import AttributeTable from '../components/AttributeTable';
 import { useBreakpoint } from '../hooks/useBreakpoint';
 import { FontAwesomeIcon, faChevronUp, faChevronDown } from '../utils/Icons';
 import {
-  faRoad,
   faDrawPolygon,
   faBuilding,
   faTree,
@@ -17,10 +16,10 @@ import {
 } from '../utils/Icons';
 
 const LAYERS: LayerDockItem[] = [
-  { id: 'lotes', label: 'Lotes', file: 'lotes.geojson', color: '#8B5CF6', geometryType: 'polygon', icon: faDrawPolygon },
-  { id: 'edificacoes', label: 'Edificações', file: 'edificacoes.geojson', color: '#3B82F6', geometryType: 'polygon', icon: faBuilding },
-  { id: 'eixo_de_rua', label: 'Eixo de Rua', file: 'eixo_de_rua.geojson', color: '#F59E0B', geometryType: 'line', icon: faRoad },
-  { id: 'area_verde', label: 'Área Verde', file: 'area_verde.geojson', color: '#10B981', geometryType: 'polygon', icon: faTree },
+  { id: 'lotes_adc', label: 'Lotes Adicionados', file: 'lotes_adc.geojson', color: '#84CC16', geometryType: 'polygon', icon: faDrawPolygon },
+  { id: 'edif_adc', label: 'Edif. Adicionadas', file: 'edif_adc.geojson', color: '#2563EB', geometryType: 'polygon', icon: faBuilding },
+  { id: 'edif_sup', label: 'Edif. Suprimidas', file: 'edif_sup.geojson', color: '#DC2626', geometryType: 'polygon', icon: faBuilding },
+  { id: 'area_verde', label: 'Área Verde', file: 'area_verde.geojson', color: '#16A34A', geometryType: 'polygon', icon: faTree },
   {
     id: 'ortofoto',
     label: 'Ortofoto',
@@ -35,11 +34,17 @@ const LAYERS: LayerDockItem[] = [
     icon: faPanorama,
     extraDownloads: [{ label: 'GeoTIFF', file: 'https://github.com/gloriadeitos/ufpr-webgis-multicad/releases/download/ortofoto/ORTOFOTO.tif' }],
   },
-  { id: 'pontos_controle', label: 'Ponto de Controle', file: 'pontos_controle.geojson', color: '#EF4444', geometryType: 'point' as const, icon: faLocationDot, extraDownloads: [{ label: 'CSV', file: 'Pontos.csv' }, { label: 'KMZ', file: 'Pontos.kmz' }] },
-  { id: 'pontos_apoio', label: 'Ponto de Apoio', file: 'pontos_apoio.geojson', color: '#D946EF', geometryType: 'point' as const, icon: faLocationDot, extraDownloads: [{ label: 'CSV', file: 'Pontos.csv' }, { label: 'KMZ', file: 'Pontos.kmz' }] },
+  { id: 'pontos_controle', label: 'Ponto de Controle', file: 'pontos_controle.geojson', color: '#1C1C1E', geometryType: 'point' as const, icon: faLocationDot, extraDownloads: [{ label: 'CSV', file: 'Pontos.csv' }, { label: 'KMZ', file: 'Pontos.kmz' }] },
+  { id: 'pontos_apoio', label: 'Ponto de Apoio', file: 'pontos_apoio.geojson', color: '#F472B6', geometryType: 'point' as const, icon: faLocationDot, extraDownloads: [{ label: 'CSV', file: 'Pontos.csv' }, { label: 'KMZ', file: 'Pontos.kmz' }] },
+  // Camadas IPPUC — só aparecem no comparativo (compareOnly: true)
+  { id: 'ippuc_lotes', label: 'IPPUC – Lotes', file: 'ippuc_lotes.geojson', color: '#8B5CF6', geometryType: 'polygon' as const, icon: faDrawPolygon, compareOnly: true },
+  { id: 'ippuc_arruamento', label: 'IPPUC – Arruamento', file: 'ippuc_arruamento.geojson', color: '#FBBF24', geometryType: 'line' as const, icon: faDrawPolygon, compareOnly: true },
+  { id: 'ippuc_edificacoes', label: 'IPPUC – Edificações', file: 'ippuc_edificacoes.geojson', color: '#D2D2D2', geometryType: 'polygon' as const, icon: faBuilding, compareOnly: true },
+  { id: 'ippuc_piscina', label: 'IPPUC – Piscina', file: 'ippuc_piscina.geojson', color: '#059AB4', geometryType: 'polygon' as const, icon: faDrawPolygon, compareOnly: true },
+  { id: 'ippuc_jardim', label: 'IPPUC – Jardim', file: 'ippuc_jardim.geojson', color: '#0E7A34', geometryType: 'polygon' as const, icon: faTree, compareOnly: true },
 ];
 
-const DEFAULT_VISIBLE = new Set(['lotes', 'edificacoes', 'eixo_de_rua', 'area_verde', 'ortofoto', 'pontos_controle', 'pontos_apoio']);
+const DEFAULT_VISIBLE = new Set(['lotes_adc', 'edif_adc', 'edif_sup', 'area_verde', 'ortofoto', 'pontos_controle', 'pontos_apoio']);
 
 const Home = () => {
   const { isMobile } = useBreakpoint();
@@ -157,7 +162,7 @@ const Home = () => {
       </div>
 
       <Footer
-        layers={LAYERS.filter(l => !l.downloadOnly)}
+        layers={LAYERS.filter(l => !l.downloadOnly && !l.compareOnly)}
         layerVisibility={layerVisibility}
         onToggleLayer={handleToggleLayer}
         baseLayer={baseLayer}
