@@ -1127,7 +1127,7 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
         let cancelled = false;
         const loadedLayers: Partial<Record<IppucVisKey, VectorLayer<VectorSource>>> = {};
 
-        const addRightClip = (vLayer: { on: (event: string, cb: (e: any) => void) => void }, alpha = 1) => {
+        const addRightClip = (vLayer: { on: (event: any, cb: (e: any) => void) => void }, alpha = 1) => {
             vLayer.on('prerender', (event: any) => {
                 const mapSize = map.getSize()!;
                 const swipeXPx = mapSize[0] * swipeXRef.current;
@@ -1149,7 +1149,7 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
         };
 
         // Clip direito do swipe + polígono da área de estudo (interseção)
-        const addRightClipWithArea = (vLayer: { on: (event: string, cb: (e: any) => void) => void }) => {
+        const addRightClipWithArea = (vLayer: { on: (event: any, cb: (e: any) => void) => void }) => {
             vLayer.on('prerender', (event: any) => {
                 const mapSize = map.getSize()!;
                 const swipeXPx = mapSize[0] * swipeXRef.current;
