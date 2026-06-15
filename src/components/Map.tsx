@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, createContext, useContext } from 'react';
+import { useCallback, useEffect, useRef, useState, useMemo, createContext, useContext } from 'react';
 import 'ol/ol.css';
 import OLMap from 'ol/Map';
 import View from 'ol/View';
@@ -72,6 +72,8 @@ export interface LayerConfig {
     maxZoom?: number;
     clipToStudyArea?: boolean;
     compareOnly?: boolean;
+    strokeColor?: string;
+    strokeWidth?: number;
 }
 
 const BASE_LAYER_CONFIGS: Record<string, { url: string; attribution: string; minZoom: number; maxZoom: number }> = {
@@ -96,10 +98,12 @@ const detectNeedsReproject = (geojson: any): boolean => {
 
 
 // Estilos para features — fill com 33% de opacidade (igual à legenda: color + '55')
-const getFeatureStyle = (color: string, geometryType?: string): Style | Style[] => {
+const getFeatureStyle = (color: string, geometryType?: string, strokeColor?: string, strokeWidth?: number): Style | Style[] => {
+    const sc = strokeColor ?? color;
+    const sw = strokeWidth ?? 2;
     if (geometryType === 'line') {
         return new Style({
-            stroke: new Stroke({ color, width: 2 }),
+            stroke: new Stroke({ color: sc, width: sw }),
         });
     } else if (geometryType === 'point') {
         return [
@@ -107,19 +111,19 @@ const getFeatureStyle = (color: string, geometryType?: string): Style | Style[] 
                 image: new CircleStyle({
                     radius: 7,
                     fill: new Fill({ color: color + '55' }),
-                    stroke: new Stroke({ color, width: 2 }),
+                    stroke: new Stroke({ color: sc, width: 2 }),
                 }),
             }),
             new Style({
                 image: new CircleStyle({
                     radius: 2.5,
-                    fill: new Fill({ color }),
+                    fill: new Fill({ color: sc }),
                 }),
             }),
         ];
     } else {
         return new Style({
-            stroke: new Stroke({ color, width: 2 }),
+            stroke: new Stroke({ color: sc, width: sw }),
             fill: new Fill({ color: color + '55' }),
         });
     }
@@ -595,7 +599,7 @@ const GeoJSONLayer = ({ layer, visible, map }: { layer: LayerConfig; visible: bo
                                 ];
                             }
                         }
-                        return getFeatureStyle(layer.color, type);
+                        return getFeatureStyle(layer.color, type, layer.strokeColor, layer.strokeWidth);
                     },
                     visible,
                 });
@@ -1067,11 +1071,11 @@ const IPPUC_FILES: Record<string, { file: string; zIndex: number }> = {
 function buildIppucStyle(key: string, red: boolean): Style {
     type Rgba = [number, number, number, number];
     const pal: Record<string, { fill: Rgba; stroke: Rgba; strokeW: number }> = {
-        cadastral: { fill: red ? [210, 10, 0, 120] : [139, 92, 246, 200], stroke: red ? [180, 0, 0, 235] : [109, 62, 206, 245], strokeW: 1.5 },
-        arruamento: { fill: red ? [0, 0, 0, 0] : [0, 0, 0, 0], stroke: red ? [255, 60, 60, 235] : [251, 191, 36, 235], strokeW: 2.5 },
-        edificacoes: { fill: red ? [200, 0, 0, 120] : [210, 210, 210, 200], stroke: red ? [160, 0, 0, 245] : [160, 160, 160, 245], strokeW: 1.5 },
-        piscina: { fill: red ? [255, 0, 80, 120] : [5, 154, 180, 200], stroke: red ? [220, 0, 50, 235] : [5, 154, 180, 245], strokeW: 1.5 },
-        area_verde: { fill: red ? [235, 120, 0, 120] : [14, 122, 52, 200], stroke: red ? [200, 90, 0, 230] : [14, 122, 52, 240], strokeW: 1 },
+        cadastral: { fill: red ? [210, 10, 0, 120] : [139, 92, 246, 120], stroke: red ? [180, 0, 0, 235] : [72, 30, 160, 230], strokeW: 1.5 },
+        arruamento: { fill: red ? [0, 0, 0, 0] : [0, 0, 0, 0], stroke: red ? [255, 60, 60, 235] : [251, 191, 36, 190], strokeW: 2.5 },
+        edificacoes: { fill: red ? [200, 0, 0, 120] : [210, 210, 210, 120], stroke: red ? [160, 0, 0, 245] : [160, 160, 160, 200], strokeW: 1.5 },
+        piscina: { fill: red ? [255, 0, 80, 120] : [5, 154, 180, 120], stroke: red ? [220, 0, 50, 235] : [5, 154, 180, 200], strokeW: 1.5 },
+        area_verde: { fill: red ? [235, 120, 0, 120] : [14, 122, 52, 120], stroke: red ? [200, 90, 0, 230] : [14, 122, 52, 195], strokeW: 1 },
     };
     const p = pal[key] ?? pal.edificacoes;
     return new Style({
@@ -1084,7 +1088,7 @@ function buildIppucStyle(key: string, red: boolean): Style {
 const IPPUC_GROUPS = [
     { id: 'cadastral', label: 'Lotes', defColor: '#8B5CF6', redColor: '#DC0A00', type: 'polygon' as const },
     { id: 'arruamento', label: 'Arruamento', defColor: '#FBBF24', redColor: '#FF3C3C', type: 'line' as const },
-    { id: 'edificacoes', label: 'Edificações', defColor: '#D2D2D2', redColor: '#C80000', type: 'polygon' as const },
+    { id: 'edificacoes', label: 'Edificações', defColor: '#7A7A7A', type: 'polygon' as const },
     { id: 'piscina', label: 'Piscina', defColor: '#059AB4', redColor: '#FF0050', type: 'polygon' as const },
     { id: 'area_verde', label: 'Área Verde', defColor: '#0E7A34', redColor: '#F07800', type: 'polygon' as const },
 ] as const;
@@ -1102,9 +1106,13 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
     const [ippucVis, setIppucVis] = useState<IppucVis>({
         cadastral: true, arruamento: true, edificacoes: true, piscina: true, area_verde: true,
     });
-    const [redMode, setRedMode] = useState(false);
     const ippucVisRef = useRef(ippucVis);
     ippucVisRef.current = ippucVis;
+    const [ortoimgVisible, setOrtoimgVisible] = useState(true);
+    useEffect(() => {
+        ortoimgLayerRef.current?.setVisible(ortoimgVisible);
+        map?.render();
+    }, [ortoimgVisible, map]);
 
     const updateSwipe = useCallback((ratio: number) => {
         swipeXRef.current = ratio;
@@ -1113,18 +1121,13 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
         map?.render();
     }, [map, swipeCtx]);
 
-    // Mantém activeRef sincronizado com a prop `active` para que os prerender callbacks das camadas leiam o valor atual
-    useEffect(() => {
-        swipeCtx.activeRef.current = active;
-        map?.render();
-    }, [active, swipeCtx, map]);
 
     useEffect(() => {
         if (!map || !active) return;
         let cancelled = false;
         const loadedLayers: Partial<Record<IppucVisKey, VectorLayer<VectorSource>>> = {};
 
-        const addRightClip = (vLayer: { on: (event: string, cb: (e: any) => void) => void }) => {
+        const addRightClip = (vLayer: { on: (event: string, cb: (e: any) => void) => void }, alpha = 1) => {
             vLayer.on('prerender', (event: any) => {
                 const mapSize = map.getSize()!;
                 const swipeXPx = mapSize[0] * swipeXRef.current;
@@ -1134,6 +1137,7 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
                 const bl = getRenderPixel(event, [swipeXPx, mapSize[1]]);
                 const ctx = event.context as CanvasRenderingContext2D;
                 ctx.save();
+                if (alpha < 1) ctx.globalAlpha = alpha;
                 ctx.beginPath();
                 ctx.moveTo(tl[0], tl[1]); ctx.lineTo(tr[0], tr[1]);
                 ctx.lineTo(br[0], br[1]); ctx.lineTo(bl[0], bl[1]);
@@ -1198,8 +1202,8 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
                 if (cancelled) return;
                 for (const { key, data, zIndex } of results) {
                     const source = new VectorSource({ features: new GeoJSON().readFeatures(data, { featureProjection: 'EPSG:3857' }) });
-                    const vLayer = new VectorLayer({ source, style: buildIppucStyle(key, redMode), visible: ippucVisRef.current[key] ?? true, zIndex });
-                    addRightClip(vLayer);
+                    const vLayer = new VectorLayer({ source, style: buildIppucStyle(key, false), visible: ippucVisRef.current[key] ?? true, zIndex });
+                    addRightClip(vLayer, 0.7);
                     map.addLayer(vLayer);
                     loadedLayers[key] = vLayer;
                 }
@@ -1213,7 +1217,7 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
             Object.values(loadedLayers).forEach(l => { map.removeLayer(l!); l!.dispose(); });
             ippucLayersRef.current = {};
         };
-    }, [map, active, redMode]);
+    }, [map, active]);
 
     // Sync visibility state → OL layer visibility
     useEffect(() => {
@@ -1269,7 +1273,7 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
             // Campos permitidos por camada (undefined = mostrar todos)
             const ALLOWED_FIELDS: Partial<Record<IppucVisKey, string[]>> = {
                 edificacoes: ['x_coord', 'y_coord', 'objectid'],
-                cadastral: ['objectid', 'x_coord', 'y_coord', 'gtm_desc_situacao', 'gtm_nm_bairro', 'st_area(shape)', 'st_perimeter(shape)', 'geo_pzp_solic', 'gtm_cod_lote'],
+                cadastral: ['gtm_cod_lote', 'x_coord', 'y_coord', 'gtm_desc_situacao', 'gtm_nm_bairro', 'st_area(shape)', 'st_perimeter(shape)', 'geo_pzp_solic'],
             };
 
             const ippucKeys = (Object.keys(ippucLayersRef.current) as IppucVisKey[])
@@ -1280,7 +1284,7 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
                 const feat = map.forEachFeatureAtPixel(evt.pixel, f => f, { layerFilter: l => l === vLayer });
                 if (feat) {
                     const group = IPPUC_GROUPS.find(g => g.id === key)!;
-                    const color = redMode ? group.redColor : group.defColor;
+                    const color = group.defColor;
                     const props = feat.getProperties();
                     const allowed = ALLOWED_FIELDS[key];
                     const entries = (allowed
@@ -1323,7 +1327,7 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
             map.removeOverlay(overlay);
             map.getTargetElement().removeEventListener('geojson-popup-open', onOtherPopup);
         };
-    }, [map, active, redMode]);
+    }, [map, active]);
 
     const onPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
         const startClientX = e.clientX;
@@ -1421,15 +1425,15 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
                 <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.09em', color: '#8e8e93', textTransform: 'uppercase', marginBottom: '6px', fontFamily: '-apple-system,sans-serif' }}>
                     Mapa Cadastral IPPUC
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     {IPPUC_GROUPS.map(g => {
                         const on = ippucVis[g.id];
-                        const color = redMode ? g.redColor : g.defColor;
+                        const color = g.defColor;
                         return (
-                            <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: '7px', cursor: 'pointer', opacity: on ? 1 : 0.42, transition: 'opacity 0.15s' }} onClick={() => setIppucVis(v => ({ ...v, [g.id]: !v[g.id] }))}>
+                            <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', opacity: on ? 1 : 0.42, transition: 'opacity 0.15s' }} onClick={() => setIppucVis(v => ({ ...v, [g.id]: !v[g.id] }))}>
                                 {g.type === 'line'
                                     ? <div style={{ width: '18px', height: '3px', borderRadius: '2px', background: color, flexShrink: 0 }} />
-                                    : <div style={{ width: '14px', height: '14px', borderRadius: '3px', background: color + '55', border: `1.5px solid ${color}`, flexShrink: 0 }} />
+                                    : <div style={{ width: '18px', height: '14px', borderRadius: '3px', background: color + '55', border: `1.5px solid ${color}`, flexShrink: 0 }} />
                                 }
                                 <span style={{ fontSize: '11px', fontWeight: 500, color: '#1c1c1e', fontFamily: '-apple-system,sans-serif', flex: 1 }}>{g.label}</span>
                                 <button
@@ -1442,22 +1446,28 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
                             </div>
                         );
                     })}
+                    {/* ortofoto toggle */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', opacity: ortoimgVisible ? 1 : 0.42, transition: 'opacity 0.15s', marginTop: '2px', borderTop: '1px solid rgba(0,0,0,0.07)', paddingTop: '5px' }} onClick={() => setOrtoimgVisible(v => !v)}>
+                        <svg width="18" height="14" viewBox="0 0 18 14" style={{ flexShrink: 0, borderRadius: '3px', overflow: 'hidden' }}>
+                            <rect width="18" height="14" fill="#6aaa5a" />
+                            <rect x="1" y="1" width="5" height="4" fill="#b0a898" />
+                            <rect x="8" y="1" width="5" height="3" fill="#c4bdb2" />
+                            <rect x="1" y="7" width="6" height="6" fill="#d4c9a8" />
+                            <rect x="7" y="0" width="2" height="14" fill="#888070" opacity="0.7" />
+                            <rect x="0" y="6" width="18" height="2" fill="#888070" opacity="0.7" />
+                            <rect x="11" y="8" width="4" height="4" fill="#d97040" />
+                        </svg>
+                        <span style={{ fontSize: '11px', fontWeight: 500, color: '#1c1c1e', fontFamily: '-apple-system,sans-serif', flex: 1 }}>Ortofoto</span>
+                        <button
+                            onClick={e => { e.stopPropagation(); setOrtoimgVisible(v => !v); }}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px 3px', color: ortoimgVisible ? '#3b82f6' : '#c7c7cc', fontSize: '11px', display: 'flex', alignItems: 'center', flexShrink: 0 }}
+                            title={ortoimgVisible ? 'Ocultar ortofoto' : 'Mostrar ortofoto'}
+                        >
+                            <FontAwesomeIcon icon={ortoimgVisible ? faEye : faEyeSlash} />
+                        </button>
+                    </div>
                 </div>
-                <button
-                    onClick={() => setRedMode(r => !r)}
-                    style={{
-                        marginTop: '8px', width: '100%',
-                        padding: '4px 8px', fontSize: '10px', fontWeight: 600,
-                        borderRadius: '8px',
-                        border: '1px solid ' + (redMode ? '#BB0000' : 'rgba(0,0,0,0.14)'),
-                        background: redMode ? 'rgba(190,0,0,0.10)' : 'rgba(0,0,0,0.04)',
-                        color: redMode ? '#BB0000' : '#777',
-                        cursor: 'pointer', fontFamily: '-apple-system,sans-serif',
-                        letterSpacing: '0.03em',
-                    }}
-                >
-                    {redMode ? '● Tons de Vermelho' : '○ Tons de Vermelho'}
-                </button>
+
             </div>
         </div>
     );
@@ -1482,6 +1492,12 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
     const mapRef = useRef<HTMLDivElement>(null);
     const olMapRef = useRef<OLMap | null>(null);
     const [olMap, setOlMap] = useState<OLMap | null>(null);
+
+    // Refs compartilhados via Provider — atualizados sincronamente durante o render
+    const swipeRatioRef = useRef(0.5);
+    const swipeActiveRef = useRef(compareMode);
+    swipeActiveRef.current = compareMode; // atualiza antes de qualquer render do OL
+    const swipeCtxValue = useMemo(() => ({ ratioRef: swipeRatioRef, activeRef: swipeActiveRef }), []);
     const [rasterLoading, setRasterLoading] = useState<string | null>(null);
     const [cursorCoords, setCursorCoords] = useState<{ lat: number; lng: number } | null>(null);
     const [coordsCollapsed, setCoordsCollapsed] = useState(false);
@@ -1528,69 +1544,71 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
     }, []);
 
     return (
-        <div className={`relative h-full w-full${isMobile && !footerHidden ? ' has-footer' : ''}`}>
-            <div ref={mapRef} style={{ height: '100%', width: '100%' }} className="z-0" />
+        <SwipeContext.Provider value={swipeCtxValue}>
+            <div className={`relative h-full w-full${isMobile && !footerHidden ? ' has-footer' : ''}`}>
+                <div ref={mapRef} style={{ height: '100%', width: '100%' }} className="z-0" />
 
-            <BaseLayerController baseLayer={baseLayer} map={olMap} />
-            <ScaleControlComponent map={olMap} isMobile={isMobile} footerHidden={footerHidden} hidden={sidebarOpen} />
-            <DrawingToolbar map={olMap} hidden={sidebarOpen} />
-            {!isMobile && <CoordsListener map={olMap} onMove={handleCoordsMove} onOut={handleCoordsOut} />}
+                <BaseLayerController baseLayer={baseLayer} map={olMap} />
+                <ScaleControlComponent map={olMap} isMobile={isMobile} footerHidden={footerHidden} hidden={sidebarOpen} />
+                <DrawingToolbar map={olMap} hidden={sidebarOpen} />
+                {!isMobile && <CoordsListener map={olMap} onMove={handleCoordsMove} onOut={handleCoordsOut} />}
 
-            {layers.filter(l => !l.downloadOnly && !l.compareOnly).map(layer => (
-                layer.type === 'tiles'
-                    ? <TileLayerComp key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} />
-                    : layer.type === 'raster'
-                        ? <GeoTIFFLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} onLoadingChange={setRasterLoading} />
-                        : layer.type === 'arcgis'
-                            ? <ArcGISLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} />
-                            : <GeoJSONLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} />
-            ))}
+                {layers.filter(l => !l.downloadOnly && !l.compareOnly).map(layer => (
+                    layer.type === 'tiles'
+                        ? <TileLayerComp key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} />
+                        : layer.type === 'raster'
+                            ? <GeoTIFFLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} onLoadingChange={setRasterLoading} />
+                            : layer.type === 'arcgis'
+                                ? <ArcGISLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} />
+                                : <GeoJSONLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} />
+                ))}
 
-            <SwipeCompare map={olMap} active={compareMode} panelOpen={!isMobile && (legendVisible || downloadVisible || attrVisible || reportsVisible)} />
+                <SwipeCompare map={olMap} active={compareMode} panelOpen={!isMobile && (legendVisible || downloadVisible || attrVisible || reportsVisible)} />
 
-            {!isMobile && <CoordsPanel coords={cursorCoords} collapsed={coordsCollapsed} onToggle={() => setCoordsCollapsed(c => !c)} hidden={sidebarOpen} />}
+                {!isMobile && <CoordsPanel coords={cursorCoords} collapsed={coordsCollapsed} onToggle={() => setCoordsCollapsed(c => !c)} hidden={sidebarOpen} />}
 
-            {rasterLoading && (
+                {rasterLoading && (
+                    <div
+                        onClick={isError ? () => setRasterLoading(null) : undefined}
+                        style={{
+                            position: 'absolute', top: '50%', left: '50%',
+                            transform: 'translate(-50%, -50%)',
+                            zIndex: 1000,
+                            pointerEvents: isError ? 'auto' : 'none',
+                            cursor: isError ? 'pointer' : 'default',
+                            background: isError ? 'rgba(180,0,0,0.82)' : 'rgba(0,0,0,0.70)',
+                            backdropFilter: 'blur(8px)',
+                            color: '#fff', borderRadius: '14px',
+                            padding: '14px 24px', fontSize: '13px',
+                            fontFamily: 'system-ui, sans-serif',
+                            boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
+                            maxWidth: '320px', textAlign: 'center', lineHeight: '1.5',
+                        }}>
+                        {rasterLoading}
+                        {isError && <div style={{ fontSize: '11px', marginTop: '6px', opacity: 0.8 }}>Clique para fechar</div>}
+                    </div>
+                )}
+
+                {isMobile
+                    ? <MapPanelSheet layers={layers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} reportsVisible={!!reportsVisible} />
+                    : (legendVisible || downloadVisible || attrVisible || reportsVisible) && <MapPanel layers={layers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} reportsVisible={!!reportsVisible} />
+                }
+
                 <div
-                    onClick={isError ? () => setRasterLoading(null) : undefined}
                     style={{
-                        position: 'absolute', top: '50%', left: '50%',
-                        transform: 'translate(-50%, -50%)',
-                        zIndex: 1000,
-                        pointerEvents: isError ? 'auto' : 'none',
-                        cursor: isError ? 'pointer' : 'default',
-                        background: isError ? 'rgba(180,0,0,0.82)' : 'rgba(0,0,0,0.70)',
-                        backdropFilter: 'blur(8px)',
-                        color: '#fff', borderRadius: '14px',
-                        padding: '14px 24px', fontSize: '13px',
-                        fontFamily: 'system-ui, sans-serif',
-                        boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
-                        maxWidth: '320px', textAlign: 'center', lineHeight: '1.5',
-                    }}>
-                    {rasterLoading}
-                    {isError && <div style={{ fontSize: '11px', marginTop: '6px', opacity: 0.8 }}>Clique para fechar</div>}
-                </div>
-            )}
-
-            {isMobile
-                ? <MapPanelSheet layers={layers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} reportsVisible={!!reportsVisible} />
-                : (legendVisible || downloadVisible || attrVisible || reportsVisible) && <MapPanel layers={layers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} reportsVisible={!!reportsVisible} />
-            }
-
-            <div
-                style={{
-                    position: 'absolute', bottom: 0, right: 0, zIndex: 1000,
-                    display: sidebarOpen ? 'none' : undefined,
-                    background: isMobile ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.75)',
-                    backdropFilter: 'blur(4px)',
-                    fontSize: isMobile ? '9px' : '11px',
-                    color: isMobile ? '#aaa' : '#444',
-                    padding: isMobile ? '1px 4px' : '2px 6px',
-                    borderTopLeftRadius: '4px', pointerEvents: 'none',
-                }}
-                dangerouslySetInnerHTML={{ __html: attribution }}
-            />
-        </div>
+                        position: 'absolute', bottom: 0, right: 0, zIndex: 1000,
+                        display: sidebarOpen ? 'none' : undefined,
+                        background: isMobile ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.75)',
+                        backdropFilter: 'blur(4px)',
+                        fontSize: isMobile ? '9px' : '11px',
+                        color: isMobile ? '#aaa' : '#444',
+                        padding: isMobile ? '1px 4px' : '2px 6px',
+                        borderTopLeftRadius: '4px', pointerEvents: 'none',
+                    }}
+                    dangerouslySetInnerHTML={{ __html: attribution }}
+                />
+            </div>
+        </SwipeContext.Provider>
     );
 };
 

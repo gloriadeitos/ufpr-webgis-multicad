@@ -73,7 +73,7 @@ const MapLegend = ({ layers, layerVisibility }: MapLegendProps) => {
                                 width: '18px',
                                 height: '3px',
                                 borderRadius: '2px',
-                                background: layer.color,
+                                background: (layer as any).strokeColor ?? layer.color,
                                 flexShrink: 0,
                             }} />
                         ) : (

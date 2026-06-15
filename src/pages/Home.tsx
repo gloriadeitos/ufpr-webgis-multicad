@@ -16,7 +16,7 @@ import {
 } from '../utils/Icons';
 
 const LAYERS: LayerDockItem[] = [
-  { id: 'lotes_adc', label: 'Lotes Adicionados', file: 'lotes_adc.geojson', color: '#7C3AED', geometryType: 'polygon', icon: faDrawPolygon },
+  { id: 'lotes_adc', label: 'Lotes Adicionados', file: 'lotes_adc.geojson', color: '#7C3AED', strokeColor: '#BF00FF', strokeWidth: 3, geometryType: 'line', icon: faDrawPolygon },
   { id: 'edif_adc', label: 'Edif. Adicionadas', file: 'edif_adc.geojson', color: '#3d80f2', geometryType: 'polygon', icon: faBuilding },
   { id: 'edif_sup', label: 'Edif. Suprimidas', file: 'edif_sup.geojson', color: '#B91C1C', geometryType: 'polygon', icon: faBuilding },
   { id: 'area_verde', label: 'Área Verde', file: 'area_verde.geojson', color: '#16A34A', geometryType: 'polygon', icon: faTree },
