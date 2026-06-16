@@ -35,6 +35,7 @@ import {
     faBook,
     faLocationDot,
     faEllipsisVertical,
+    faMountainSun,
 } from '@fortawesome/free-solid-svg-icons';
 
 export {
@@ -82,4 +83,5 @@ export {
     faBook,
     faLocationDot,
     faEllipsisVertical,
+    faMountainSun,
 };

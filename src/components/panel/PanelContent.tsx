@@ -112,6 +112,19 @@ export const LegendContent = ({ layers }: { layers: LayerConfig[] }) => (
                                 <rect x="0" y="6" width="18" height="2" fill="#888070" opacity="0.7" />
                                 <rect x="11" y="8" width="4" height="4" fill="#d97040" />
                             </svg>
+                        ) : layer.id === 'mds' ? (
+                            <svg width="18" height="14" viewBox="0 0 18 14" style={{ borderRadius: '3px', overflow: 'hidden', display: 'block' }}>
+                                <defs>
+                                    <linearGradient id="mds-grad" x1="0" y1="1" x2="0" y2="0">
+                                        <stop offset="0%" stopColor="#1a1a2e" />
+                                        <stop offset="30%" stopColor="#4a5568" />
+                                        <stop offset="60%" stopColor="#a0aec0" />
+                                        <stop offset="100%" stopColor="#f7fafc" />
+                                    </linearGradient>
+                                </defs>
+                                <rect width="18" height="14" fill="url(#mds-grad)" />
+                                <polyline points="0,12 3,8 6,10 9,5 12,7 15,3 18,4" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="0.8" />
+                            </svg>
                         ) : layer.geometryType === 'point' ? (
                             <svg width="14" height="14" viewBox="0 0 14 14">
                                 <circle cx="7" cy="7" r="5.5" fill={layer.color + '55'} stroke={layer.color} strokeWidth="1.5" />

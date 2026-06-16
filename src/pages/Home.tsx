@@ -13,6 +13,7 @@ import {
   faTree,
   faPanorama,
   faLocationDot,
+  faMountainSun,
 } from '../utils/Icons';
 
 const LAYERS: LayerDockItem[] = [
@@ -33,6 +34,18 @@ const LAYERS: LayerDockItem[] = [
     color: '#FB923C',
     icon: faPanorama,
     extraDownloads: [{ label: 'GeoTIFF', file: 'https://github.com/gloriadeitos/ufpr-webgis-multicad/releases/download/ortofoto/ORTOFOTO.tif' }],
+  },
+  {
+    id: 'mds',
+    label: 'MDS Altitude',
+    file: '',
+    type: 'tiles' as const,
+    tileUrl: `${import.meta.env.BASE_URL}Produtos/MDS_altitude_normal/{z}/{x}/{y}.png`,
+    opacity: 0.80,
+    minZoom: 16,
+    maxZoom: 23,
+    color: '#6B7280',
+    icon: faMountainSun,
   },
   { id: 'pontos_controle', label: 'Ponto de Controle', file: 'pontos_controle.geojson', color: '#EA580C', geometryType: 'point' as const, icon: faLocationDot, extraDownloads: [{ label: 'CSV', file: 'Pontos.csv' }, { label: 'KMZ', file: 'Pontos.kmz' }] },
   { id: 'pontos_apoio', label: 'Ponto de Apoio', file: 'pontos_apoio.geojson', color: '#EC4899', geometryType: 'point' as const, icon: faLocationDot, extraDownloads: [{ label: 'CSV', file: 'Pontos.csv' }, { label: 'KMZ', file: 'Pontos.kmz' }] },
