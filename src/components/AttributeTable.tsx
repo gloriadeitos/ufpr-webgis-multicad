@@ -57,6 +57,17 @@ const AttributeTable = ({ layers, height, onHeightChange, onClose, onResizeStart
     const [searchInput, setSearchInput] = useState('');
     const [searchText, setSearchText] = useState('');
 
+    // Monografia PDF lightbox
+    const [pdfLightbox, setPdfLightbox] = useState<{ url: string; name: string } | null>(null);
+
+    // Layers that have monografia PDFs keyed by AP number
+    const MONO_LAYER_IDS = new Set(['pontos_controle', 'pontos_apoio']);
+    const hasMonoCol = MONO_LAYER_IDS.has(activeTab);
+    const getMonoUrl = (name: string | undefined) => {
+        const m = name?.match(/^AP(\d+)$/i);
+        return m ? `${import.meta.env.BASE_URL}Produtos/Monografias/MONOGRAFIA_${parseInt(m[1], 10)}.pdf` : null;
+    };
+
     // WHERE clause filter
     const [queryText, setQueryText] = useState('');
     const [queryInput, setQueryInput] = useState('');
@@ -380,6 +391,9 @@ const AttributeTable = ({ layers, height, onHeightChange, onClose, onResizeStart
                                 {visibleCols.map(col => (
                                     <th key={col} className="px-3 py-1.5 text-left font-semibold text-gray-500 border-b border-gray-200 whitespace-nowrap">{col}</th>
                                 ))}
+                                {hasMonoCol && (
+                                    <th className="px-3 py-1.5 text-left font-semibold text-gray-500 border-b border-gray-200 whitespace-nowrap">Monografia</th>
+                                )}
                             </tr>
                         </thead>
                         <tbody>
@@ -421,6 +435,30 @@ const AttributeTable = ({ layers, height, onHeightChange, onClose, onResizeStart
                                                 </td>
                                             );
                                         })}
+                                        {hasMonoCol && (() => {
+                                            const monoUrl = getMonoUrl(row['Name'] as string | undefined);
+                                            return (
+                                                <td className={`px-3 py-1 border-b whitespace-nowrap ${isSelected ? 'border-blue-400' : 'border-gray-100'}`} onClick={e => e.stopPropagation()}>
+                                                    {monoUrl ? (
+                                                        <div style={{ display: 'flex', gap: 4 }}>
+                                                            <button
+                                                                onClick={() => setPdfLightbox({ url: monoUrl, name: row['Name'] as string })}
+                                                                style={{ display: 'flex', alignItems: 'center', gap: 3, padding: '2px 7px', background: 'rgba(234,88,12,0.08)', border: '1px solid rgba(234,88,12,0.25)', borderRadius: 5, cursor: 'pointer', fontSize: 11, fontWeight: 600, color: '#EA580C', whiteSpace: 'nowrap' }}
+                                                            >
+                                                                <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2 2h5l3 3v5H2V2Z" stroke="#EA580C" strokeWidth="1.2" strokeLinejoin="round" /><path d="M7 2v3h3" stroke="#EA580C" strokeWidth="1.2" strokeLinejoin="round" /><path d="M4 7h4M4 9h2" stroke="#EA580C" strokeWidth="1.1" strokeLinecap="round" /></svg>
+                                                                Ver
+                                                            </button>
+                                                            <a href={monoUrl} target="_blank" rel="noopener"
+                                                                style={{ display: 'flex', alignItems: 'center', gap: 3, padding: '2px 7px', background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.25)', borderRadius: 5, fontSize: 11, fontWeight: 600, color: '#3b82f6', textDecoration: 'none', whiteSpace: 'nowrap' }}
+                                                            >
+                                                                <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 8L8 2M5 2h3v3" stroke="#3b82f6" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                                                                PDF
+                                                            </a>
+                                                        </div>
+                                                    ) : '—'}
+                                                </td>
+                                            );
+                                        })()}
                                     </tr>
                                 );
                             })}
@@ -428,6 +466,32 @@ const AttributeTable = ({ layers, height, onHeightChange, onClose, onResizeStart
                     </table>
                 )}
             </div>
+
+            {/* PDF Lightbox */}
+            {pdfLightbox && (
+                <div
+                    style={{ position: 'fixed', inset: 0, zIndex: 99999, background: 'rgba(0,0,0,0.88)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(6px)' }}
+                    onClick={e => { if (e.target === e.currentTarget) setPdfLightbox(null); }}
+                >
+                    <div style={{ width: 'min(96vw,900px)', height: '90vh', display: 'flex', flexDirection: 'column', borderRadius: 12, overflow: 'hidden', boxShadow: '0 8px 48px rgba(0,0,0,0.6)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#1c1c1e' }}>
+                            <span style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>{pdfLightbox.name} — Monografia</span>
+                            <div style={{ display: 'flex', gap: 8 }}>
+                                <a href={pdfLightbox.url} target="_blank" rel="noopener"
+                                    style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 10px', background: 'rgba(255,255,255,0.12)', borderRadius: 7, color: '#fff', fontSize: 11, fontWeight: 600, textDecoration: 'none', border: '1px solid rgba(255,255,255,0.18)' }}
+                                >
+                                    <svg width="11" height="11" viewBox="0 0 10 10" fill="none"><path d="M2 8L8 2M5 2h3v3" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                                    Abrir em nova aba
+                                </a>
+                                <button onClick={() => setPdfLightbox(null)}
+                                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.18)', borderRadius: 7, color: '#fff', fontSize: 15, cursor: 'pointer' }}
+                                >✕</button>
+                            </div>
+                        </div>
+                        <iframe src={pdfLightbox.url} style={{ flex: 1, width: '100%', border: 'none', background: '#fff' }} />
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

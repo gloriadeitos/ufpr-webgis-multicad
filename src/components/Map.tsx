@@ -469,8 +469,8 @@ const GeoJSONLayer = ({ layer, visible, map }: { layer: LayerConfig; visible: bo
         const card = document.createElement('div');
         card.id = `popup-card-${layer.id}`;
         card.style.cssText = [
-            'min-width:190px',
-            'max-width:300px',
+            'min-width:240px',
+            'max-width:360px',
             'background:rgba(255,255,255,0.88)',
             'backdrop-filter:blur(28px) saturate(200%)',
             '-webkit-backdrop-filter:blur(28px) saturate(200%)',
@@ -676,6 +676,24 @@ const GeoJSONLayer = ({ layer, visible, map }: { layer: LayerConfig; visible: bo
                         <span style="font-size:12px;font-weight:500;color:#1c1c1e;text-align:right;word-break:break-word">${formatVal(v)}${getUnit(k)}</span>
                     </div>`).join('');
 
+                const monoMatch = (props['Name'] as string | undefined)?.match(/^AP(\d+)$/i);
+                const monoNum = monoMatch ? parseInt(monoMatch[1], 10) : null;
+                const monoUrl = monoNum
+                    ? `${import.meta.env.BASE_URL}Produtos/Monografias/MONOGRAFIA_${monoNum}.pdf`
+                    : null;
+                const monoBtn = monoUrl
+                    ? `<div style="display:flex;gap:6px;margin-top:8px">
+                        <button id="mono-inline-btn" style="flex:1;display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 0;background:rgba(234,88,12,0.08);border:1px solid rgba(234,88,12,0.25);border-radius:7px;cursor:pointer;font-size:11px;font-weight:600;color:#EA580C;letter-spacing:.02em">
+                          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 2h5l3 3v5H2V2Z" stroke="#EA580C" stroke-width="1.2" stroke-linejoin="round"/><path d="M7 2v3h3" stroke="#EA580C" stroke-width="1.2" stroke-linejoin="round"/><path d="M4 7h4M4 9h2" stroke="#EA580C" stroke-width="1.1" stroke-linecap="round"/></svg>
+                          Ver aqui
+                        </button>
+                        <a href="${monoUrl}" target="_blank" rel="noopener" style="flex:1;display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 0;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.25);border-radius:7px;text-decoration:none;font-size:11px;font-weight:600;color:#3b82f6;letter-spacing:.02em">
+                          <svg width="11" height="11" viewBox="0 0 10 10" fill="none"><path d="M2 8L8 2M5 2h3v3" stroke="#3b82f6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                          Abrir PDF
+                        </a>
+                      </div>`
+                    : '';
+
                 card.innerHTML = `
                     <div style="height:3px;background:${layer.color};border-radius:16px 16px 0 0"></div>
                     <div style="padding:12px 14px 10px">
@@ -689,9 +707,39 @@ const GeoJSONLayer = ({ layer, visible, map }: { layer: LayerConfig; visible: bo
                             </div>
                         </div>
                         <div style="display:flex;flex-direction:column">${rows}</div>
+                        ${monoBtn}
                     </div>`;
 
                 const lastCoord = evt.coordinate as number[];
+
+                // Wire up inline PDF viewer
+                if (monoUrl) {
+                    card.querySelector('#mono-inline-btn')?.addEventListener('click', () => {
+                        let lb = document.getElementById('mono-pdf-lightbox') as HTMLDivElement | null;
+                        if (!lb) {
+                            lb = document.createElement('div');
+                            lb.id = 'mono-pdf-lightbox';
+                            lb.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)';
+                            document.body.appendChild(lb);
+                        }
+                        lb.innerHTML = `
+                            <div style="width:min(96vw,900px);height:90vh;display:flex;flex-direction:column;border-radius:12px;overflow:hidden;box-shadow:0 8px 48px rgba(0,0,0,0.6)">
+                                <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#1c1c1e">
+                                    <span style="font-size:13px;font-weight:600;color:#fff">${(props['Name'] as string) ?? ''} — Monografia</span>
+                                    <div style="display:flex;gap:8px">
+                                        <a href="${monoUrl}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:4px;padding:4px 10px;background:rgba(255,255,255,0.12);border-radius:7px;color:#fff;font-size:11px;font-weight:600;text-decoration:none;border:1px solid rgba(255,255,255,0.18)">
+                                            <svg width="11" height="11" viewBox="0 0 10 10" fill="none"><path d="M2 8L8 2M5 2h3v3" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Abrir em nova aba
+                                        </a>
+                                        <button id="mono-lb-close" style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.18);border-radius:7px;color:#fff;font-size:15px;cursor:pointer">✕</button>
+                                    </div>
+                                </div>
+                                <iframe src="${monoUrl}" style="flex:1;width:100%;border:none;background:#fff"></iframe>
+                            </div>`;
+                        lb.querySelector('#mono-lb-close')?.addEventListener('click', () => lb!.remove());
+                        lb.addEventListener('click', (e) => { if (e.target === lb) lb!.remove(); });
+                    });
+                }
+
                 card.querySelector('#vec-expand-btn')?.addEventListener('click', () => {
                     // store reopen callback so the expanded panel can reopen this popup
                     const reopenKey = `vec-${layer.id}-${Date.now()}`;
