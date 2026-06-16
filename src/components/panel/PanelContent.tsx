@@ -17,7 +17,7 @@ export const tabLabels: Record<Tab, string> = {
     legend: 'Legenda',
     download: 'Camadas',
     attr: 'Atributos',
-    reports: 'Relatórios',
+    reports: 'Relatórios e Pranchas',
 };
 
 export interface PanelVisibility {
@@ -282,43 +282,59 @@ export const DownloadContent = ({ layers, layerVisibility, onToggleLayer, fluid 
 
 const BASE = import.meta.env.BASE_URL;
 
-const REPORTS = [
-    { label: 'Relatório de Processamento Final', file: 'RELATORIO PROCESSAMENTO FINAL.pdf' },
-    { label: 'Relatório PEC-PCD Planialtimétrico', file: 'RELATORIO-PEC-PCD_FINAL_PLANIALTIMETRICO_REV1.pdf' },
+const REPORT_GROUPS = [
+    {
+        heading: 'Relatórios',
+        folder: 'Relatorios',
+        items: [
+            { label: 'Relatório de Processamento Final', file: 'RELATORIO PROCESSAMENTO FINAL.pdf' },
+            { label: 'Relatório PEC-PCD Planialtimétrico', file: 'RELATORIO-PEC-PCD_FINAL_PLANIALTIMETRICO_REV1.pdf' },
+        ],
+    },
+    {
+        heading: 'Pranchas',
+        folder: 'Pranchas',
+        items: [
+            { label: 'Prancha 1', file: 'prancha_1.pdf' },
+            { label: 'Prancha 2', file: 'prancha_2.pdf' },
+            { label: 'Prancha 3', file: 'prancha_3.pdf' },
+        ],
+    },
 ];
 
 export const ReportsContent = ({ fluid }: { fluid?: boolean }) => (
-    <div style={{ padding: '10px 0' }}>
-        <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.08em', color: '#8e8e93', textTransform: 'uppercase', marginBottom: '8px', fontFamily: sf, padding: '0 14px' }}>
-            Relatórios
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: fluid ? '6px' : '0', padding: fluid ? '0 10px' : '0' }}>
-            {REPORTS.map(r => (
-                <button key={r.file} onClick={() => {
-                    const a = document.createElement('a');
-                    a.href = `${BASE}Produtos/Relatorios/${encodeURIComponent(r.file)}`;
-                    a.download = r.file;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                }} style={{
-                    display: 'flex', alignItems: 'center', gap: fluid ? '14px' : '8px',
-                    width: '100%', padding: fluid ? '16px 18px' : '7px 14px',
-                    background: fluid ? 'rgba(0,0,0,0.03)' : 'none',
-                    border: fluid ? '1px solid rgba(0,0,0,0.07)' : 'none',
-                    borderRadius: fluid ? '14px' : '0',
-                    cursor: 'pointer', textAlign: 'left',
-                    minHeight: fluid ? '56px' : undefined,
-                }}
-                    onMouseEnter={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.07)')}
-                    onMouseLeave={e => (e.currentTarget.style.background = fluid ? 'rgba(0,0,0,0.03)' : 'none')}
-                >
-                    <FontAwesomeIcon icon={faFilePdf} style={{ fontSize: fluid ? '17px' : '13px', color: '#ef4444', flexShrink: 0 }} />
-                    <span style={{ fontSize: fluid ? '16px' : '12px', fontWeight: 600, color: '#1c1c1e', flex: 1, fontFamily: sf }}>{r.label}</span>
-                    <FontAwesomeIcon icon={faDownload} style={{ fontSize: fluid ? '15px' : '12px', color: '#8e8e93', flexShrink: 0 }} />
-                </button>
-            ))}
-        </div>
+    <div style={{ padding: '6px 0 10px' }}>
+        {REPORT_GROUPS.map((group, gi) => (
+            <div key={group.heading}>
+                <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.08em', color: '#8e8e93', textTransform: 'uppercase', marginBottom: '6px', marginTop: gi > 0 ? '14px' : '4px', fontFamily: sf, padding: '0 14px' }}>
+                    {group.heading}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: fluid ? '6px' : '0', padding: fluid ? '0 10px' : '0' }}>
+                    {group.items.map(r => {
+                        const url = `${BASE}Produtos/${group.folder}/${encodeURIComponent(r.file)}`;
+                        return (
+                            <div key={r.file} style={{
+                                display: 'flex', alignItems: 'center', gap: fluid ? '14px' : '8px',
+                                padding: fluid ? '12px 18px' : '6px 14px',
+                                background: fluid ? 'rgba(0,0,0,0.03)' : 'none',
+                                border: fluid ? '1px solid rgba(0,0,0,0.07)' : 'none',
+                                borderRadius: fluid ? '14px' : '0',
+                                minHeight: fluid ? '52px' : undefined,
+                            }}>
+                                <FontAwesomeIcon icon={faFilePdf} style={{ fontSize: fluid ? '17px' : '13px', color: '#ef4444', flexShrink: 0 }} />
+                                <span style={{ fontSize: fluid ? '14px' : '12px', fontWeight: 600, color: '#1c1c1e', flex: 1, fontFamily: sf }}>{r.label}</span>
+                                <button onClick={() => window.open(url, '_blank')} title="Ver" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px', color: '#3b82f6', lineHeight: 1 }}>
+                                    <FontAwesomeIcon icon={faEye} style={{ fontSize: fluid ? '15px' : '12px' }} />
+                                </button>
+                                <button onClick={() => { const a = document.createElement('a'); a.href = url; a.download = r.file; document.body.appendChild(a); a.click(); document.body.removeChild(a); }} title="Baixar" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px', color: '#8e8e93', lineHeight: 1 }}>
+                                    <FontAwesomeIcon icon={faDownload} style={{ fontSize: fluid ? '15px' : '12px' }} />
+                                </button>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+        ))}
     </div>
 );
 

@@ -8,10 +8,27 @@ const REPORTS = [
     {
         label: 'Relatório de Processamento Final',
         file: 'RELATORIO PROCESSAMENTO FINAL.pdf',
+        folder: 'Relatorios',
     },
     {
         label: 'Relatório PEC-PCD Planialtimétrico',
         file: 'RELATORIO-PEC-PCD_FINAL_PLANIALTIMETRICO_REV1.pdf',
+        folder: 'Relatorios',
+    },
+    {
+        label: 'Prancha 1',
+        file: 'prancha_1.pdf',
+        folder: 'Pranchas',
+    },
+    {
+        label: 'Prancha 2',
+        file: 'prancha_2.pdf',
+        folder: 'Pranchas',
+    },
+    {
+        label: 'Prancha 3',
+        file: 'prancha_3.pdf',
+        folder: 'Pranchas',
     },
 ];
 
@@ -52,7 +69,7 @@ const ReportsMenu = ({ onOpen }: ReportsMenuProps) => {
                 ref={btnRef}
                 onClick={toggle}
                 className={`flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-150 ${open ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 hover:bg-gray-200 text-gray-600'}`}
-                title="Relatórios"
+                title="Relatórios e Pranchas"
             >
                 <FontAwesomeIcon icon={faBook} className="text-sm" />
             </button>
@@ -76,12 +93,12 @@ const ReportsMenu = ({ onOpen }: ReportsMenuProps) => {
                     }}
                 >
                     <div style={{ padding: '10px 16px 6px', fontSize: '10px', fontWeight: 600, letterSpacing: '0.08em', color: '#8e8e93', textTransform: 'uppercase' }}>
-                        Relatórios
+                        Relatórios e Pranchas
                     </div>
                     {REPORTS.map(r => (
                         <a
                             key={r.file}
-                            href={`${BASE}Produtos/Relatorios/${encodeURIComponent(r.file)}`}
+                            href={`${BASE}Produtos/${r.folder}/${encodeURIComponent(r.file)}`}
                             download={r.file}
                             onClick={() => setOpen(false)}
                             style={{ textDecoration: 'none' }}
