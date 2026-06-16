@@ -315,7 +315,7 @@ export const ReportsContent = ({ fluid }: { fluid?: boolean }) => (
  * @param fluid  true = 100% width / 50vh height (mobile sheet)
  *               false = fixed 480px / 360px (desktop card)
  */
-export const AttrContent = ({ layers, fluid = false }: { layers: LayerConfig[]; fluid?: boolean }) => {
+export const AttrContent = ({ layers, fluid = false, stretch = false }: { layers: LayerConfig[]; fluid?: boolean; stretch?: boolean }) => {
     const geojsonLayers = layers.filter(l => l.file && (l.type === 'geojson' || !l.type));
     const [activeTab, setActiveTab] = useState(geojsonLayers[0]?.id ?? '');
     const [features, setFeatures] = useState<Record<string, any[]>>({});
@@ -351,8 +351,7 @@ export const AttrContent = ({ layers, fluid = false }: { layers: LayerConfig[]; 
         <div style={{
             display: 'flex', flexDirection: 'column',
             width: fluid ? '100%' : '480px',
-            maxHeight: fluid ? '50vh' : '360px',
-            overflow: 'hidden',
+            ...(stretch ? { flex: 1, overflow: 'hidden' } : { maxHeight: fluid ? '50vh' : '360px', overflow: 'hidden' }),
         }}>
             <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.08em', color: '#8e8e93', textTransform: 'uppercase', fontFamily: sf, padding: '10px 14px 0', flexShrink: 0 }}>
                 Atributos

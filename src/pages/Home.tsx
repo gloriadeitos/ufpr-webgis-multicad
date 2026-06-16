@@ -60,6 +60,7 @@ const Home = () => {
   const [attrTableHeight, setAttrTableHeight] = useState(220);
   const [compareMode, setCompareMode] = useState(false);
   const [attrTableResizing, setAttrTableResizing] = useState(false);
+  const [expandedPanelWidth, setExpandedPanelWidth] = useState(0);
   const [layerVisibility, setLayerVisibility] = useState<Record<string, boolean>>(
     Object.fromEntries(LAYERS.map(l => [l.id, DEFAULT_VISIBLE.has(l.id)]))
   );
@@ -122,6 +123,7 @@ const Home = () => {
                 sidebarOpen={sidebarOpen}
                 footerHidden={footerHidden}
                 compareMode={compareMode}
+                onExpandedPanelWidth={setExpandedPanelWidth}
               />
             </div>
           </main>
@@ -169,6 +171,7 @@ const Home = () => {
         tableOffset={attrTableOpen ? attrTableHeight : 0}
         tableResizing={attrTableResizing}
         hidden={footerHidden}
+        rightOffset={expandedPanelWidth}
       />
     </div>
   );

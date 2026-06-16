@@ -194,9 +194,15 @@ const AttributeTable = ({ layers, height, onHeightChange, onClose, onResizeStart
         const indices = getDownloadIndices();
         if (format === 'csv') {
             const escape = (v: string) => v.includes(',') || v.includes('"') || v.includes('\n') ? `"${v.replace(/"/g, '""')}"` : v;
+            const cellStr = (c: string, i: number) => {
+                const v = allRows[i][c];
+                if (v == null) return '';
+                if (Array.isArray(v)) return v.join(';');
+                return String(v);
+            };
             const header = visibleCols.map(escape).join(',');
             const rows = indices.map(i =>
-                visibleCols.map(c => escape(allRows[i][c] == null ? '' : String(allRows[i][c]))).join(',')
+                visibleCols.map(c => escape(cellStr(c, i))).join(',')
             );
             const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
@@ -391,13 +397,30 @@ const AttributeTable = ({ layers, height, onHeightChange, onClose, onResizeStart
                                         <td className={`px-3 py-1 border-b ${isSelected ? 'border-blue-400 text-blue-100' : 'border-gray-100 text-gray-400'}`}>
                                             {origIdx + 1}
                                         </td>
-                                        {visibleCols.map(col => (
-                                            <td key={col}
-                                                className={`px-3 py-1 border-b whitespace-nowrap ${isSelected ? 'border-blue-400 text-white' : 'border-gray-100 text-gray-700'}`}
-                                                style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                {row[col] == null ? '' : String(row[col])}
-                                            </td>
-                                        ))}
+                                        {visibleCols.map(col => {
+                                            const val = row[col];
+                                            const isFachadas = col === 'fachadas' && Array.isArray(val) && val.length > 0;
+                                            return (
+                                                <td key={col}
+                                                    className={`px-3 py-1 border-b ${isFachadas ? '' : 'whitespace-nowrap'} ${isSelected ? 'border-blue-400 text-white' : 'border-gray-100 text-gray-700'}`}
+                                                    style={isFachadas ? {} : { maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                    {isFachadas ? (
+                                                        <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'nowrap' }}>
+                                                            {(val as string[]).map((f, i) => (
+                                                                <a key={i} href={`${import.meta.env.BASE_URL}Produtos/${f}`} target="_blank" rel="noopener" onClick={e => e.stopPropagation()}>
+                                                                    <img
+                                                                        src={`${import.meta.env.BASE_URL}Produtos/${f}`}
+                                                                        loading="lazy"
+                                                                        style={{ height: 38, width: 'auto', borderRadius: 4, objectFit: 'cover', border: '1px solid rgba(0,0,0,0.10)', display: 'block', cursor: 'pointer' }}
+                                                                        title={f.split('/').pop()}
+                                                                    />
+                                                                </a>
+                                                            ))}
+                                                        </div>
+                                                    ) : val == null ? '' : String(val)}
+                                                </td>
+                                            );
+                                        })}
                                     </tr>
                                 );
                             })}

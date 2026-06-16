@@ -1,32 +1,38 @@
 @import "tailwindcss";
 @import "ol/ol.css";
 
-/* Thin clean scrollbar */
-.scrollbar-thin {
+/* Thin discrete scrollbar — global */
+* {
     scrollbar-width: thin;
     scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
 }
 
-.scrollbar-thin::-webkit-scrollbar {
+*::-webkit-scrollbar {
     width: 4px;
     height: 4px;
 }
 
-.scrollbar-thin::-webkit-scrollbar-track {
+*::-webkit-scrollbar-track {
     background: transparent;
 }
 
-.scrollbar-thin::-webkit-scrollbar-thumb {
+*::-webkit-scrollbar-thumb {
     background: rgba(0, 0, 0, 0.18);
     border-radius: 99px;
 }
 
-.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+*::-webkit-scrollbar-thumb:hover {
     background: rgba(0, 0, 0, 0.32);
 }
 
-.scrollbar-thin::-webkit-scrollbar-button {
+*::-webkit-scrollbar-button {
     display: none;
+}
+
+/* keep the utility class for explicit use */
+.scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
 }
 
 /* Scale bar — mais visível */

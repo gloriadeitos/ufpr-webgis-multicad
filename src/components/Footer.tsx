@@ -15,11 +15,12 @@ interface FooterProps {
   tableOffset?: number;
   tableResizing?: boolean;
   hidden?: boolean;
+  rightOffset?: number;
 }
 
 const DARK_BASEMAPS = new Set(['satellite', 'dark']);
 
-const Footer = ({ layers, layerVisibility, onToggleLayer, baseLayer = 'osm', tableOffset = 0, tableResizing = false, hidden = false }: FooterProps) => {
+const Footer = ({ layers, layerVisibility, onToggleLayer, baseLayer = 'osm', tableOffset = 0, tableResizing = false, hidden = false, rightOffset = 0 }: FooterProps) => {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [barHovered, setBarHovered] = useState(false);
   const hoveredLayer = layers.find(l => l.id === hoveredId);
@@ -27,8 +28,14 @@ const Footer = ({ layers, layerVisibility, onToggleLayer, baseLayer = 'osm', tab
 
   return (
     <footer
-      className={`fixed left-1/2 -translate-x-1/2 z-30 pointer-events-none transition-all duration-300 ease-in-out ${hidden ? 'opacity-0 translate-y-10 pointer-events-none' : 'opacity-100 translate-y-0'}`}
-      style={{ bottom: `calc(${tableOffset + 32}px + env(safe-area-inset-bottom, 0px))`, transition: tableResizing ? 'none' : undefined }}
+      className={`fixed z-30 pointer-events-none transition-all duration-300 ease-in-out ${hidden ? 'opacity-0 translate-y-10 pointer-events-none' : 'opacity-100 translate-y-0'}`}
+      style={{
+        bottom: `calc(${tableOffset + 32}px + env(safe-area-inset-bottom, 0px))`,
+        left: `calc(50% - ${rightOffset / 2}px)`,
+        transform: 'translateX(-50%)',
+        transition: tableResizing ? 'none' : 'left 0.25s ease, bottom 0.3s cubic-bezier(0.4,0,0.2,1), opacity 0.3s, transform 0.3s',
+        maxWidth: rightOffset > 0 ? `calc(100vw - ${rightOffset + 48}px)` : undefined,
+      }}
     >
       <div className="flex flex-col items-center gap-1.5">
         <div

@@ -18,6 +18,7 @@ import { getRenderPixel } from 'ol/render';
 import proj4 from 'proj4';
 import { register } from 'ol/proj/proj4';
 import MapPanel from './MapPanel';
+import { LegendContent, DownloadContent, ReportsContent, AttrContent } from './panel/PanelContent';
 import { FontAwesomeIcon, faEye, faEyeSlash } from '../utils/Icons';
 import MapPanelSheet from './MapPanelSheet';
 import { useBreakpoint } from '../hooks/useBreakpoint';
@@ -680,10 +681,38 @@ const GeoJSONLayer = ({ layer, visible, map }: { layer: LayerConfig; visible: bo
                     <div style="padding:12px 14px 10px">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
                             <span style="font-size:13px;font-weight:700;color:#1c1c1e;letter-spacing:-.01em">${layer.label}</span>
-                            <button data-close="1" style="background:rgba(120,120,128,0.16);border:none;border-radius:50%;width:20px;height:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;font-size:12px;color:#636366;line-height:1">✕</button>
+                            <div style="display:flex;gap:5px;align-items:center">
+                                <button id="vec-expand-btn" style="background:rgba(59,130,246,0.10);border:1px solid rgba(59,130,246,0.25);border-radius:7px;cursor:pointer;padding:3px 7px;display:flex;align-items:center;gap:3px;font-size:10px;font-weight:600;color:#3b82f6;line-height:1;white-space:nowrap">
+                                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M5 1H1v8h8V5" stroke="#3b82f6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 1h3v3" stroke="#3b82f6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><line x1="4" y1="6" x2="9" y2="1" stroke="#3b82f6" stroke-width="1.4" stroke-linecap="round"/></svg>Expandir
+                                </button>
+                                <button data-close="1" style="background:rgba(120,120,128,0.16);border:none;border-radius:50%;width:20px;height:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;font-size:12px;color:#636366;line-height:1">✕</button>
+                            </div>
                         </div>
                         <div style="display:flex;flex-direction:column">${rows}</div>
                     </div>`;
+
+                const lastCoord = evt.coordinate as number[];
+                card.querySelector('#vec-expand-btn')?.addEventListener('click', () => {
+                    // store reopen callback so the expanded panel can reopen this popup
+                    const reopenKey = `vec-${layer.id}-${Date.now()}`;
+                    const mapEl = map.getTargetElement() as any;
+                    if (!mapEl.__popupReopenCbs) mapEl.__popupReopenCbs = {};
+                    mapEl.__popupReopenCbs[reopenKey] = () => {
+                        card.style.display = 'block';
+                        arrow.style.display = 'block';
+                        overlay.setPosition(lastCoord);
+                        map.getTargetElement().dispatchEvent(new CustomEvent('geojson-popup-open', { detail: layer.id }));
+                    };
+                    map.getTargetElement().dispatchEvent(new CustomEvent('map-expand-feature', {
+                        detail: { label: layer.label, color: layer.color, entries: entries as [string, any][], reopenKey } satisfies ExpandedFeatureData,
+                    }));
+                    // close the popup directly (closeThisPopup is out of scope here)
+                    overlay.setPosition(undefined);
+                    card.style.display = 'none';
+                    arrow.style.display = 'none';
+                    selectedFeatureRef.current = null;
+                    vectorLayerRef.current?.changed();
+                });
 
                 card.style.display = 'block';
                 arrow.style.display = 'block';
@@ -1058,6 +1087,87 @@ const STUDY_AREA_POLYGON: [number, number][] = [
     [-49.228562, -25.456900],
 ];
 
+// Mapeamento gtm_cod_lote → arquivos de fachada em public/Produtos/Fachadas/
+const FACHADAS_MAP: Record<string, string[]> = {
+    '84135': ['34-84135.jpg', '34-84135-02.jpg'],
+    '84136': ['35-84136.jpg'],
+    '84138': ['17-84138.jpg'],
+    '84139': ['18-84139.jpg'],
+    '84140': ['19-84140.jpg'],
+    '84141': ['20-84141.jpg'],
+    '84142': ['21-84142.jpg'],
+    '84143': ['22-84143.jpg'],
+    '84144': ['23-84144.jpg'],
+    '84145': ['24-84145.jpg', '24-84145-02.jpg'],
+    '84146': ['25-84146.jpg'],
+    '84147': ['26-84147.jpg', '26-84147-02.jpg', '26-84147-03.jpg', '26-84147-04.jpg'],
+    '84148': ['27-84148.jpg'],
+    '84149': ['28-84149.jpg'],
+    '84150': ['29-84150.jpg', '29-84150-02.jpg'],
+    '84151': ['30-84151.jpg'],
+    '84152': ['31-84152.jpg'],
+    '84153': ['32-84153.jpg'],
+    '84154': ['33-84154.jpg'],
+    '84155': ['16-84155.jpg', '16-84155-02.jpg', '16-84155-03.jpg', '16-84155-04.jpg', '16-84155-05.jpg'],
+    '84156': ['15-84156.jpg', '15-84156-02.jpg', '15-84156-03.jpg'],
+    '84159': ['02-84159.jpg'],
+    '84160': ['03-84160.jpg'],
+    '84161': ['04-84161.jpg'],
+    '84162': ['05-84162.jpg'],
+    '84163': ['06-84163.jpg'],
+    '84164': ['07-84164.jpg', '07-84164-02.jpg'],
+    '84165': ['08-84165.jpg'],
+    '84166': ['09-84166.jpg'],
+    '84167': ['10-84167.jpg'],
+    '84168': ['11-84168.jpg'],
+    '84169': ['12-84169.jpg'],
+    '84170': ['13-84170.jpg'],
+    '84171': ['14-84171.jpg'],
+    '84172': ['01-84172-360924.jpg'],
+    '360924': ['01-84172-360924.jpg'],
+};
+
+type LoteStatusTipo = 'unificado' | 'subdividido' | 'sem_alteracao';
+interface LoteStatus { tipo: LoteStatusTipo; nota: string; alerta?: string; }
+// Deriva status automaticamente a partir do FACHADAS_MAP:
+//   - mesma foto em ≥2 lotes → unificado (lotes foram fundidos)
+//   - >1 foto num mesmo lote → subdividido (lote foi parcelado)
+//   - 1 foto única → sem alterações
+const LOTE_STATUS_MAP: Record<string, LoteStatus> = (() => {
+    const fileToLotes: Record<string, string[]> = {};
+    for (const [cod, files] of Object.entries(FACHADAS_MAP)) {
+        for (const f of files) {
+            (fileToLotes[f] ??= []).push(cod);
+        }
+    }
+    const result: Record<string, LoteStatus> = {};
+    for (const [cod, files] of Object.entries(FACHADAS_MAP)) {
+        const sharedWith = new Set<string>();
+        for (const f of files) {
+            for (const other of fileToLotes[f]) {
+                if (other !== cod) sharedWith.add(other);
+            }
+        }
+        if (sharedWith.size > 0) {
+            const others = [...sharedWith].join(', ');
+            result[cod] = {
+                tipo: 'unificado',
+                nota: `Unificado com o${sharedWith.size > 1 ? 's lotes' : ' lote'} ${others}`,
+                alerta: 'Cadastro IPPUC desatualizado — lote fundido em campo',
+            };
+        } else if (files.length > 1) {
+            result[cod] = {
+                tipo: 'subdividido',
+                nota: `${files.length} registros fotográficos identificados em campo`,
+                alerta: 'Cadastro IPPUC pode estar desatualizado — subdivisão identificada em campo',
+            };
+        } else {
+            result[cod] = { tipo: 'sem_alteracao', nota: 'Sem alterações detectadas em campo' };
+        }
+    }
+    return result;
+})();
+
 // Arquivos GeoJSON locais do IPPUC e seus zIndexes
 const IPPUC_FILES: Record<string, { file: string; zIndex: number }> = {
     cadastral: { file: 'ippuc_lotes.geojson', zIndex: 5 },
@@ -1096,7 +1206,31 @@ const IPPUC_GROUPS = [
 type IppucVisKey = typeof IPPUC_GROUPS[number]['id'];
 type IppucVis = Record<IppucVisKey, boolean>;
 
-const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; active: boolean; panelOpen?: boolean }) => {
+interface ExpandedLoteData {
+    props: Record<string, any>;
+    fachadasFiles: string[];
+    status: LoteStatus;
+    color: string;
+    groupLabel: string;
+}
+interface ExpandedFeatureData {
+    label: string;
+    color: string;
+    entries: [string, any][];
+    fachadasFiles?: string[];
+    status?: LoteStatus;
+    ippucReopenData?: ExpandedLoteData;
+    reopenKey?: string; // key into map element's __popupReopenCbs
+}
+
+const SwipeCompare = ({ map, active, panelOpen = false, layers, layerVisibility, onExpandedChange, downloadVisible, attrVisible, reportsVisible, onToggleLayer, panelWidth, onPanelWidthChange }: {
+    map: OLMap | null; active: boolean; panelOpen?: boolean;
+    layers?: LayerConfig[]; layerVisibility?: Record<string, boolean>;
+    onExpandedChange?: (open: boolean) => void;
+    downloadVisible?: boolean; attrVisible?: boolean; reportsVisible?: boolean;
+    onToggleLayer?: (id: string) => void;
+    panelWidth: number; onPanelWidthChange: (w: number) => void;
+}) => {
     const swipeXRef = useRef(0.5);
     const [swipeX, setSwipeXState] = useState(0.5);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -1113,6 +1247,53 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
         ortoimgLayerRef.current?.setVisible(ortoimgVisible);
         map?.render();
     }, [ortoimgVisible, map]);
+    const [expandedLote, setExpandedLote] = useState<ExpandedFeatureData | null>(null);
+    const [expandedTab, setExpandedTab] = useState<'detalhes' | 'legenda' | 'camadas' | 'relatorios' | 'atributos'>('detalhes');
+    const MIN_PANEL_WIDTH = 280;
+    const panelResizingRef = useRef(false);
+    const startXRef = useRef(0);
+    const startWRef = useRef(panelWidth);
+    const onResizeMouseDown = useCallback((e: React.MouseEvent) => {
+        e.preventDefault();
+        panelResizingRef.current = true;
+        startXRef.current = e.clientX;
+        startWRef.current = panelWidth;
+        const onMove = (ev: MouseEvent) => {
+            if (!panelResizingRef.current) return;
+            const maxW = Math.floor(window.innerWidth * 2 / 5);
+            const delta = startXRef.current - ev.clientX;
+            onPanelWidthChange(Math.min(maxW, Math.max(MIN_PANEL_WIDTH, startWRef.current + delta)));
+        };
+        const onUp = () => {
+            panelResizingRef.current = false;
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onUp);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+    }, [panelWidth, onPanelWidthChange]);
+    const tabBarRef = useRef<HTMLDivElement>(null);
+    const [tabScroll, setTabScroll] = useState({ left: false, right: false });
+    const checkTabScroll = useCallback(() => {
+        const el = tabBarRef.current;
+        if (!el) return;
+        setTabScroll({ left: el.scrollLeft > 0, right: el.scrollLeft < el.scrollWidth - el.clientWidth - 1 });
+    }, []);
+    useEffect(() => {
+        if (!expandedLote) return;
+        const t = setTimeout(checkTabScroll, 0);
+        return () => clearTimeout(t);
+    }, [expandedLote, downloadVisible, reportsVisible, attrVisible, checkTabScroll]);
+    useEffect(() => {
+        onExpandedChange?.(expandedLote !== null);
+    }, [expandedLote, onExpandedChange]);
+    useEffect(() => {
+        if (!map) return;
+        const mapEl = map.getTargetElement();
+        const handler = (e: Event) => { setExpandedLote((e as CustomEvent<ExpandedFeatureData>).detail); setExpandedTab('detalhes'); };
+        mapEl.addEventListener('map-expand-feature', handler);
+        return () => mapEl.removeEventListener('map-expand-feature', handler);
+    }, [map]);
 
     const updateSwipe = useCallback((ratio: number) => {
         swipeXRef.current = ratio;
@@ -1236,7 +1417,7 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
         const card = document.createElement('div');
         card.id = 'ippuc-popup-card';
         card.style.cssText = [
-            'min-width:190px', 'max-width:300px',
+            'min-width:190px', 'max-width:360px',
             'background:rgba(255,255,255,0.92)',
             'backdrop-filter:blur(28px) saturate(200%)',
             '-webkit-backdrop-filter:blur(28px) saturate(200%)',
@@ -1301,15 +1482,153 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
                             <span style="font-size:11px;font-weight:600;color:#8e8e93;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;flex-shrink:0">${k}</span>
                         <span style="font-size:12px;font-weight:500;color:#1c1c1e;text-align:right;word-break:break-word">${formatVal(v)}</span>
                         </div>`).join('');
+                    // Badge de status do lote (levantamento 2026)
+                    const loteStatus = key === 'cadastral' ? (LOTE_STATUS_MAP[String(props.gtm_cod_lote ?? '')] ?? { tipo: 'sem_alteracao' as LoteStatusTipo, nota: 'Sem alterações detectadas em campo' }) : null;
+                    const statusCfg: Record<LoteStatusTipo, { bg: string; border: string; color: string; icon: string; label: string }> = {
+                        unificado: { bg: 'rgba(251,146,60,0.12)', border: 'rgba(251,146,60,0.4)', color: '#c2410c', icon: '⊕', label: 'Unificado' },
+                        subdividido: { bg: 'rgba(99,102,241,0.10)', border: 'rgba(99,102,241,0.35)', color: '#4338ca', icon: '⊘', label: 'Subdividido' },
+                        sem_alteracao: { bg: 'rgba(34,197,94,0.10)', border: 'rgba(34,197,94,0.35)', color: '#15803d', icon: '✓', label: 'Sem alterações' },
+                    };
+                    const statusHtml = loteStatus ? (() => {
+                        const cfg = statusCfg[loteStatus.tipo];
+                        const alertaHtml = loteStatus.alerta ? `
+                            <div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:rgba(234,179,8,0.10);border:1px solid rgba(234,179,8,0.35);display:flex;gap:6px;align-items:flex-start">
+                                <span style="font-size:13px;line-height:1.2;flex-shrink:0">⚠️</span>
+                                <span style="font-size:10px;font-weight:600;color:#92400e;line-height:1.35">${loteStatus.alerta}</span>
+                            </div>` : '';
+                        return `<div style="margin-bottom:8px;padding:6px 8px;border-radius:7px;background:${cfg.bg};border:1px solid ${cfg.border};display:flex;flex-direction:column;gap:2px">
+                            <div style="display:flex;align-items:center;gap:5px">
+                                <span style="font-size:12px;line-height:1;color:${cfg.color}">${cfg.icon}</span>
+                                <span style="font-size:11px;font-weight:700;color:${cfg.color}">${cfg.label}</span>
+                                <span style="font-size:10px;color:#6b7280;margin-left:2px">— Levantamento 2026</span>
+                            </div>
+                            <span style="font-size:10px;font-weight:500;color:#374151;padding-left:17px">${loteStatus.nota}</span>
+                            ${alertaHtml}
+                        </div>`;
+                    })() : '';
+                    // Galeria de fachadas para lotes
+                    const fachadasFiles = key === 'cadastral' ? (FACHADAS_MAP[String(props.gtm_cod_lote ?? '')] ?? []) : [];
+                    const base = import.meta.env.BASE_URL;
+                    const galleryHtml = fachadasFiles.length > 0 ? (() => {
+                        const thumbsHtml = fachadasFiles.length > 1
+                            ? `<div id="ippuc-thumbs" style="display:flex;gap:4px;overflow-x:auto;padding-bottom:2px;margin-top:5px">
+                                ${fachadasFiles.map((f, i) => `<img data-thumb="${i}" src="${base}Produtos/Fachadas/${f}" loading="lazy" style="height:44px;width:auto;border-radius:5px;object-fit:cover;border:2px solid ${i === 0 ? '#3b82f6' : 'rgba(0,0,0,0.08)'};cursor:pointer;flex-shrink:0;transition:border-color .15s" />`).join('')}
+                               </div>` : '';
+                        return `<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,0,0,0.06)">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+                                <div style="display:flex;flex-direction:column;gap:1px">
+                                    <span style="font-size:10px;font-weight:700;color:#8e8e93;text-transform:uppercase;letter-spacing:.05em">Fachada${fachadasFiles.length > 1 ? 's' : ''}</span>
+                                    <span style="font-size:9px;font-weight:500;color:#a1a1aa">Levantamento 2026</span>
+                                </div>
+                                <div style="display:flex;gap:5px;align-items:center">
+                                    <button id="ippuc-fachada-fs" style="font-size:10px;font-weight:600;color:#1c1c1e;text-decoration:none;display:flex;align-items:center;gap:3px;padding:2px 6px;border-radius:5px;border:1px solid rgba(0,0,0,0.15);background:rgba(0,0,0,0.04);cursor:pointer;white-space:nowrap">
+                                        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style="flex-shrink:0"><path d="M1 3.5V1h2.5M6.5 1H9v2.5M9 6.5V9H6.5M3.5 9H1V6.5" stroke="#1c1c1e" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Tela cheia
+                                    </button>
+                                    <a id="ippuc-fachada-open" href="${base}Produtos/Fachadas/${fachadasFiles[0]}" target="_blank" rel="noopener" style="font-size:10px;font-weight:600;color:#3b82f6;text-decoration:none;display:flex;align-items:center;gap:3px;padding:2px 6px;border-radius:5px;border:1px solid rgba(59,130,246,0.3);background:rgba(59,130,246,0.07);white-space:nowrap">
+                                        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style="flex-shrink:0"><path d="M2 8L8 2M5 2h3v3" stroke="#3b82f6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Abrir
+                                    </a>
+                                </div>
+                            </div>
+                            <div style="border-radius:8px;overflow:hidden;line-height:0;cursor:zoom-in">
+                                <img id="ippuc-fachada-main" src="${base}Produtos/Fachadas/${fachadasFiles[0]}" style="width:100%;height:240px;object-fit:cover;display:block;border-radius:8px" />
+                            </div>
+                            ${thumbsHtml}
+                        </div>`;
+                    })() : '';
                     card.innerHTML = `
                         <div style="height:3px;background:${color};border-radius:16px 16px 0 0"></div>
                         <div style="padding:12px 14px 10px">
                             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
                                 <span style="font-size:13px;font-weight:700;color:#1c1c1e;letter-spacing:-.01em">IPPUC – ${group.label}</span>
-                                <button data-close="1" style="background:rgba(120,120,128,0.16);border:none;border-radius:50%;width:20px;height:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;font-size:12px;color:#636366;line-height:1">✕</button>
+                                <div style="display:flex;gap:5px;align-items:center">
+                                    <button id="ippuc-expand-btn" style="background:rgba(59,130,246,0.10);border:1px solid rgba(59,130,246,0.25);border-radius:7px;cursor:pointer;padding:3px 7px;display:flex;align-items:center;gap:3px;font-size:10px;font-weight:600;color:#3b82f6;line-height:1;white-space:nowrap">
+                                        <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M5 1H1v8h8V5" stroke="#3b82f6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 1h3v3" stroke="#3b82f6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><line x1="4" y1="6" x2="9" y2="1" stroke="#3b82f6" stroke-width="1.4" stroke-linecap="round"/></svg>Expandir
+                                    </button>
+                                    <button data-close="1" style="background:rgba(120,120,128,0.16);border:none;border-radius:50%;width:20px;height:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;font-size:12px;color:#636366;line-height:1">✕</button>
+                                </div>
                             </div>
                             <div style="display:flex;flex-direction:column">${rows}</div>
+                            ${statusHtml}
+                            ${galleryHtml}
                         </div>`;
+                    // Lightbox helper — creates/reuses a single overlay in document.body
+                    const openLightbox = (src: string, allSrcs: string[]) => {
+                        let lb = document.getElementById('ippuc-lightbox') as HTMLDivElement | null;
+                        if (!lb) {
+                            lb = document.createElement('div');
+                            lb.id = 'ippuc-lightbox';
+                            lb.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)';
+                            document.body.appendChild(lb);
+                        }
+                        let currentIdx = allSrcs.indexOf(src);
+                        const renderLb = (idx: number) => {
+                            currentIdx = idx;
+                            const url = allSrcs[idx];
+                            lb!.innerHTML = `
+                                <div style="position:absolute;top:14px;right:14px;display:flex;gap:8px;z-index:1">
+                                    <a href="${url}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:4px;padding:5px 10px;background:rgba(255,255,255,0.15);border-radius:8px;color:#fff;font-size:11px;font-weight:600;text-decoration:none;border:1px solid rgba(255,255,255,0.2);backdrop-filter:blur(8px)">
+                                        <svg width="11" height="11" viewBox="0 0 10 10" fill="none"><path d="M2 8L8 2M5 2h3v3" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Abrir
+                                    </a>
+                                    <button id="lb-close" style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.2);border-radius:8px;color:#fff;font-size:16px;cursor:pointer;backdrop-filter:blur(8px)">✕</button>
+                                </div>
+                                <img src="${url}" style="max-width:92vw;max-height:88vh;object-fit:contain;border-radius:10px;box-shadow:0 8px 48px rgba(0,0,0,0.6)" />
+                                ${allSrcs.length > 1 ? `
+                                <div style="display:flex;gap:6px;overflow-x:auto;max-width:92vw;padding:4px 0">
+                                    ${allSrcs.map((s, i) => `<img data-lb-idx="${i}" src="${s}" style="height:54px;width:auto;border-radius:6px;object-fit:cover;cursor:pointer;flex-shrink:0;border:2px solid ${i === idx ? '#3b82f6' : 'rgba(255,255,255,0.25)'};opacity:${i === idx ? 1 : 0.65};transition:all .15s" />`).join('')}
+                                </div>` : ''}
+                                ${allSrcs.length > 1 ? `
+                                <div style="position:absolute;top:50%;left:10px;transform:translateY(-50%);display:flex;flex-direction:column">
+                                    <button id="lb-prev" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.2);border-radius:8px;color:#fff;width:34px;height:34px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px)">‹</button>
+                                </div>
+                                <div style="position:absolute;top:50%;right:10px;transform:translateY(-50%)">
+                                    <button id="lb-next" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.2);border-radius:8px;color:#fff;width:34px;height:34px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px)">›</button>
+                                </div>` : ''}`;
+                            lb!.querySelector('#lb-close')?.addEventListener('click', () => lb!.remove());
+                            lb!.addEventListener('click', (e) => { if (e.target === lb) lb!.remove(); }, { once: false });
+                            lb!.querySelector('#lb-prev')?.addEventListener('click', (e) => { e.stopPropagation(); renderLb((currentIdx - 1 + allSrcs.length) % allSrcs.length); });
+                            lb!.querySelector('#lb-next')?.addEventListener('click', (e) => { e.stopPropagation(); renderLb((currentIdx + 1) % allSrcs.length); });
+                            lb!.querySelectorAll<HTMLImageElement>('[data-lb-idx]').forEach(t => {
+                                t.addEventListener('click', (e) => { e.stopPropagation(); renderLb(Number(t.dataset.lbIdx)); });
+                            });
+                        };
+                        renderLb(currentIdx < 0 ? 0 : currentIdx);
+                    };
+                    // Wire up thumbnail switcher + fullscreen + click-to-lightbox
+                    const mainImg = card.querySelector('#ippuc-fachada-main') as HTMLImageElement | null;
+                    const openLink = card.querySelector('#ippuc-fachada-open') as HTMLAnchorElement | null;
+                    const fsBtn = card.querySelector('#ippuc-fachada-fs') as HTMLButtonElement | null;
+                    const allUrls = fachadasFiles.map(f => `${base}Produtos/Fachadas/${f}`);
+                    let currentMainIdx = 0;
+                    if (fachadasFiles.length > 1) {
+                        const thumbsContainer = card.querySelector('#ippuc-thumbs');
+                        thumbsContainer?.addEventListener('click', (e) => {
+                            const thumb = (e.target as HTMLElement).closest('[data-thumb]') as HTMLImageElement | null;
+                            if (!thumb) return;
+                            currentMainIdx = Number(thumb.dataset.thumb);
+                            const url = allUrls[currentMainIdx];
+                            if (mainImg) mainImg.src = url;
+                            if (openLink) openLink.href = url;
+                            thumbsContainer.querySelectorAll<HTMLImageElement>('[data-thumb]').forEach(t => {
+                                t.style.borderColor = Number(t.dataset.thumb) === currentMainIdx ? '#3b82f6' : 'rgba(0,0,0,0.08)';
+                            });
+                        });
+                    }
+                    mainImg?.addEventListener('click', () => openLightbox(allUrls[currentMainIdx], allUrls));
+                    fsBtn?.addEventListener('click', () => openLightbox(allUrls[currentMainIdx], allUrls));
+                    // Expand button — dispatches event so React state picks it up
+                    card.querySelector('#ippuc-expand-btn')?.addEventListener('click', () => {
+                        map.getTargetElement().dispatchEvent(new CustomEvent('map-expand-feature', {
+                            detail: {
+                                label: `IPPUC – ${group.label}${props.gtm_cod_lote ? ' ' + props.gtm_cod_lote : ''}`,
+                                color,
+                                entries,
+                                fachadasFiles,
+                                status: loteStatus ?? { tipo: 'sem_alteracao' as LoteStatusTipo, nota: 'Sem alterações detectadas em campo' },
+                                ippucReopenData: { props, fachadasFiles, status: loteStatus ?? { tipo: 'sem_alteracao' as LoteStatusTipo, nota: 'Sem alterações detectadas em campo' }, color, groupLabel: group.label },
+                            } satisfies ExpandedFeatureData,
+                        }));
+                        closePopup(); // close the floating popup when expanding
+                    });
                     card.style.display = 'block';
                     arrow.style.display = 'block';
                     arrow.style.borderTopColor = color;
@@ -1322,10 +1641,33 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
         };
 
         map.on('singleclick', handleClick);
+        // Re-open popup when user clicks "Voltar ao popup" from the expanded panel
+        const onReopenPopup = (e: Event) => {
+            const data = (e as CustomEvent<ExpandedLoteData>).detail;
+            if (!data) return;
+            const group = IPPUC_GROUPS.find(g => g.label === data.groupLabel)!;
+            const key = group?.id as IppucVisKey;
+            const vLayer = ippucLayersRef.current[key];
+            if (!vLayer) return;
+            // find the feature with matching gtm_cod_lote
+            const feat = vLayer.getSource()?.getFeatures().find(f => String(f.get('gtm_cod_lote')) === String(data.props.gtm_cod_lote));
+            if (!feat) return;
+            const geom = feat.getGeometry();
+            if (!geom) return;
+            // reuse the same card/overlay — just re-trigger it via a fake coord
+            const extent = geom.getExtent();
+            const cx = (extent[0] + extent[2]) / 2;
+            const cy = (extent[1] + extent[3]) / 2;
+            // dispatch a synthetic click at the feature center
+            const pixel = map.getPixelFromCoordinate([cx, cy]);
+            if (pixel) handleClick({ pixel, coordinate: [cx, cy] });
+        };
+        map.getTargetElement().addEventListener('ippuc-reopen-popup', onReopenPopup);
         return () => {
             map.un('singleclick', handleClick);
             map.removeOverlay(overlay);
             map.getTargetElement().removeEventListener('geojson-popup-open', onOtherPopup);
+            map.getTargetElement().removeEventListener('ippuc-reopen-popup', onReopenPopup);
         };
     }, [map, active]);
 
@@ -1347,128 +1689,291 @@ const SwipeCompare = ({ map, active, panelOpen = false }: { map: OLMap | null; a
         e.preventDefault();
     }, [updateSwipe]);
 
-    if (!active) return null;
+    if (!active && !expandedLote) return null;
 
     const pct = `${swipeX * 100}%`;
     return (
         <div ref={containerRef} style={{ position: 'absolute', inset: 0, zIndex: 10, pointerEvents: 'none' }}>
-            {/* linha divisória */}
-            <div style={{
-                position: 'absolute', top: 0, bottom: 0,
-                left: pct, transform: 'translateX(-50%)',
-                width: '2px',
-                background: 'rgba(255,255,255,0.92)',
-                boxShadow: '0 0 8px rgba(0,0,0,0.45)',
-                pointerEvents: 'none',
-            }} />
-            {/* rótulo lado esquerdo — meu levantamento */}
-            <div style={{
-                position: 'absolute', top: 10, left: pct,
-                transform: 'translateX(calc(-100% - 10px))',
-                background: 'rgba(0,0,0,0.62)',
-                color: '#fff', borderRadius: '8px', padding: '4px 10px',
-                fontSize: '11px', fontWeight: 600, fontFamily: '-apple-system,sans-serif',
-                letterSpacing: '0.04em', whiteSpace: 'nowrap', pointerEvents: 'none',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.22)',
-            }}>
-                Levantamento 2026
-            </div>
-            {/* rótulo lado direito — IPPUC */}
-            <div style={{
-                position: 'absolute', top: 10, left: pct,
-                transform: 'translateX(10px)',
-                background: 'rgba(0,0,0,0.62)',
-                color: '#fff', borderRadius: '8px', padding: '4px 10px',
-                fontSize: '11px', fontWeight: 600, fontFamily: '-apple-system,sans-serif',
-                letterSpacing: '0.04em', whiteSpace: 'nowrap', pointerEvents: 'none',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.22)',
-            }}>
-                IPPUC 2019
-            </div>
-            {/* alça de arraste */}
-            <div
-                onPointerDown={onPointerDown}
-                style={{
-                    position: 'absolute', top: '50%', left: pct,
-                    transform: 'translate(-50%, -50%)',
-                    width: '44px', height: '44px', borderRadius: '50%',
-                    background: '#fff',
-                    boxShadow: '0 2px 14px rgba(0,0,0,0.28), 0 1px 4px rgba(0,0,0,0.14)',
-                    cursor: 'ew-resize', pointerEvents: 'auto',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    userSelect: 'none', touchAction: 'none',
-                }}
-            >
-                <svg width="22" height="12" viewBox="0 0 22 12" fill="none">
-                    <path d="M5 6H1M1 6L3.5 3.5M1 6L3.5 8.5" stroke="#555" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                    <path d="M17 6H21M21 6L18.5 3.5M21 6L18.5 8.5" stroke="#555" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                    <line x1="11" y1="1" x2="11" y2="11" stroke="#bbb" strokeWidth="1.5" strokeLinecap="round" />
-                </svg>
-            </div>
-            {/* legenda IPPUC — painel direito, abaixo da legenda principal se aberta */}
-            <div style={{
-                position: 'absolute',
-                top: panelOpen ? 275 : 16,
-                right: 12,
-                background: 'rgba(255,255,255,0.88)',
-                backdropFilter: 'blur(16px)',
-                WebkitBackdropFilter: 'blur(16px)',
-                border: '1px solid rgba(0,0,0,0.09)',
-                borderRadius: '12px',
-                padding: '8px 12px',
-                boxShadow: '0 4px 20px rgba(0,0,0,0.13)',
-                pointerEvents: 'auto',
-                minWidth: '152px',
-                userSelect: 'none',
-                transition: 'top 0.2s',
-            }}>
-                <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.09em', color: '#8e8e93', textTransform: 'uppercase', marginBottom: '6px', fontFamily: '-apple-system,sans-serif' }}>
-                    Mapa Cadastral IPPUC
+            {active && <>
+                {/* linha divisória */}
+                <div style={{
+                    position: 'absolute', top: 0, bottom: 0,
+                    left: pct, transform: 'translateX(-50%)',
+                    width: '2px',
+                    background: 'rgba(255,255,255,0.92)',
+                    boxShadow: '0 0 8px rgba(0,0,0,0.45)',
+                    pointerEvents: 'none',
+                }} />
+                {/* rótulo lado esquerdo — meu levantamento */}
+                <div style={{
+                    position: 'absolute', top: 10, left: pct,
+                    transform: 'translateX(calc(-100% - 10px))',
+                    background: 'rgba(0,0,0,0.62)',
+                    color: '#fff', borderRadius: '8px', padding: '4px 10px',
+                    fontSize: '11px', fontWeight: 600, fontFamily: '-apple-system,sans-serif',
+                    letterSpacing: '0.04em', whiteSpace: 'nowrap', pointerEvents: 'none',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.22)',
+                }}>
+                    Levantamento 2026
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    {IPPUC_GROUPS.map(g => {
-                        const on = ippucVis[g.id];
-                        const color = g.defColor;
-                        return (
-                            <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', opacity: on ? 1 : 0.42, transition: 'opacity 0.15s' }} onClick={() => setIppucVis(v => ({ ...v, [g.id]: !v[g.id] }))}>
-                                {g.type === 'line'
-                                    ? <div style={{ width: '18px', height: '3px', borderRadius: '2px', background: color, flexShrink: 0 }} />
-                                    : <div style={{ width: '18px', height: '14px', borderRadius: '3px', background: color + '55', border: `1.5px solid ${color}`, flexShrink: 0 }} />
-                                }
-                                <span style={{ fontSize: '11px', fontWeight: 500, color: '#1c1c1e', fontFamily: '-apple-system,sans-serif', flex: 1 }}>{g.label}</span>
-                                <button
-                                    onClick={e => { e.stopPropagation(); setIppucVis(v => ({ ...v, [g.id]: !v[g.id] })); }}
-                                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px 3px', color: on ? '#3b82f6' : '#c7c7cc', fontSize: '11px', display: 'flex', alignItems: 'center', flexShrink: 0 }}
-                                    title={on ? 'Ocultar camada' : 'Mostrar camada'}
-                                >
-                                    <FontAwesomeIcon icon={on ? faEye : faEyeSlash} />
-                                </button>
-                            </div>
-                        );
-                    })}
-                    {/* ortofoto toggle */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', opacity: ortoimgVisible ? 1 : 0.42, transition: 'opacity 0.15s', marginTop: '2px', borderTop: '1px solid rgba(0,0,0,0.07)', paddingTop: '5px' }} onClick={() => setOrtoimgVisible(v => !v)}>
-                        <svg width="18" height="14" viewBox="0 0 18 14" style={{ flexShrink: 0, borderRadius: '3px', overflow: 'hidden' }}>
-                            <rect width="18" height="14" fill="#6aaa5a" />
-                            <rect x="1" y="1" width="5" height="4" fill="#b0a898" />
-                            <rect x="8" y="1" width="5" height="3" fill="#c4bdb2" />
-                            <rect x="1" y="7" width="6" height="6" fill="#d4c9a8" />
-                            <rect x="7" y="0" width="2" height="14" fill="#888070" opacity="0.7" />
-                            <rect x="0" y="6" width="18" height="2" fill="#888070" opacity="0.7" />
-                            <rect x="11" y="8" width="4" height="4" fill="#d97040" />
-                        </svg>
-                        <span style={{ fontSize: '11px', fontWeight: 500, color: '#1c1c1e', fontFamily: '-apple-system,sans-serif', flex: 1 }}>Ortofoto</span>
-                        <button
-                            onClick={e => { e.stopPropagation(); setOrtoimgVisible(v => !v); }}
-                            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px 3px', color: ortoimgVisible ? '#3b82f6' : '#c7c7cc', fontSize: '11px', display: 'flex', alignItems: 'center', flexShrink: 0 }}
-                            title={ortoimgVisible ? 'Ocultar ortofoto' : 'Mostrar ortofoto'}
-                        >
-                            <FontAwesomeIcon icon={ortoimgVisible ? faEye : faEyeSlash} />
-                        </button>
+                {/* rótulo lado direito — IPPUC */}
+                <div style={{
+                    position: 'absolute', top: 10, left: pct,
+                    transform: 'translateX(10px)',
+                    background: 'rgba(0,0,0,0.62)',
+                    color: '#fff', borderRadius: '8px', padding: '4px 10px',
+                    fontSize: '11px', fontWeight: 600, fontFamily: '-apple-system,sans-serif',
+                    letterSpacing: '0.04em', whiteSpace: 'nowrap', pointerEvents: 'none',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.22)',
+                }}>
+                    IPPUC 2019
+                </div>
+                {/* alça de arraste */}
+                <div
+                    onPointerDown={onPointerDown}
+                    style={{
+                        position: 'absolute', top: '50%', left: pct,
+                        transform: 'translate(-50%, -50%)',
+                        width: '44px', height: '44px', borderRadius: '50%',
+                        background: '#fff',
+                        boxShadow: '0 2px 14px rgba(0,0,0,0.28), 0 1px 4px rgba(0,0,0,0.14)',
+                        cursor: 'ew-resize', pointerEvents: 'auto',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        userSelect: 'none', touchAction: 'none',
+                    }}
+                >
+                    <svg width="22" height="12" viewBox="0 0 22 12" fill="none">
+                        <path d="M5 6H1M1 6L3.5 3.5M1 6L3.5 8.5" stroke="#555" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                        <path d="M17 6H21M21 6L18.5 3.5M21 6L18.5 8.5" stroke="#555" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                        <line x1="11" y1="1" x2="11" y2="11" stroke="#bbb" strokeWidth="1.5" strokeLinecap="round" />
+                    </svg>
+                </div>
+                {/* legenda IPPUC — painel direito, abaixo da legenda principal se aberta */}
+                <div style={{
+                    position: 'absolute',
+                    top: panelOpen ? 275 : 16,
+                    right: 12,
+                    background: 'rgba(255,255,255,0.88)',
+                    backdropFilter: 'blur(16px)',
+                    WebkitBackdropFilter: 'blur(16px)',
+                    border: '1px solid rgba(0,0,0,0.09)',
+                    borderRadius: '12px',
+                    padding: '8px 12px',
+                    boxShadow: '0 4px 20px rgba(0,0,0,0.13)',
+                    pointerEvents: 'auto',
+                    minWidth: '152px',
+                    userSelect: 'none',
+                    transition: 'top 0.2s',
+                }}>
+                    <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.09em', color: '#8e8e93', textTransform: 'uppercase', marginBottom: '6px', fontFamily: '-apple-system,sans-serif' }}>
+                        Mapa Cadastral IPPUC
                     </div>
-                </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {IPPUC_GROUPS.map(g => {
+                            const on = ippucVis[g.id];
+                            const color = g.defColor;
+                            return (
+                                <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', opacity: on ? 1 : 0.42, transition: 'opacity 0.15s' }} onClick={() => setIppucVis(v => ({ ...v, [g.id]: !v[g.id] }))}>
+                                    {g.type === 'line'
+                                        ? <div style={{ width: '18px', height: '3px', borderRadius: '2px', background: color, flexShrink: 0 }} />
+                                        : <div style={{ width: '18px', height: '14px', borderRadius: '3px', background: color + '55', border: `1.5px solid ${color}`, flexShrink: 0 }} />
+                                    }
+                                    <span style={{ fontSize: '11px', fontWeight: 500, color: '#1c1c1e', fontFamily: '-apple-system,sans-serif', flex: 1 }}>{g.label}</span>
+                                    <button
+                                        onClick={e => { e.stopPropagation(); setIppucVis(v => ({ ...v, [g.id]: !v[g.id] })); }}
+                                        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px 3px', color: on ? '#3b82f6' : '#c7c7cc', fontSize: '11px', display: 'flex', alignItems: 'center', flexShrink: 0 }}
+                                        title={on ? 'Ocultar camada' : 'Mostrar camada'}
+                                    >
+                                        <FontAwesomeIcon icon={on ? faEye : faEyeSlash} />
+                                    </button>
+                                </div>
+                            );
+                        })}
+                        {/* ortofoto toggle */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', opacity: ortoimgVisible ? 1 : 0.42, transition: 'opacity 0.15s', marginTop: '2px', borderTop: '1px solid rgba(0,0,0,0.07)', paddingTop: '5px' }} onClick={() => setOrtoimgVisible(v => !v)}>
+                            <svg width="18" height="14" viewBox="0 0 18 14" style={{ flexShrink: 0, borderRadius: '3px', overflow: 'hidden' }}>
+                                <rect width="18" height="14" fill="#6aaa5a" />
+                                <rect x="1" y="1" width="5" height="4" fill="#b0a898" />
+                                <rect x="8" y="1" width="5" height="3" fill="#c4bdb2" />
+                                <rect x="1" y="7" width="6" height="6" fill="#d4c9a8" />
+                                <rect x="7" y="0" width="2" height="14" fill="#888070" opacity="0.7" />
+                                <rect x="0" y="6" width="18" height="2" fill="#888070" opacity="0.7" />
+                                <rect x="11" y="8" width="4" height="4" fill="#d97040" />
+                            </svg>
+                            <span style={{ fontSize: '11px', fontWeight: 500, color: '#1c1c1e', fontFamily: '-apple-system,sans-serif', flex: 1 }}>Ortofoto</span>
+                            <button
+                                onClick={e => { e.stopPropagation(); setOrtoimgVisible(v => !v); }}
+                                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px 3px', color: ortoimgVisible ? '#3b82f6' : '#c7c7cc', fontSize: '11px', display: 'flex', alignItems: 'center', flexShrink: 0 }}
+                                title={ortoimgVisible ? 'Ocultar ortofoto' : 'Mostrar ortofoto'}
+                            >
+                                <FontAwesomeIcon icon={ortoimgVisible ? faEye : faEyeSlash} />
+                            </button>
+                        </div>
+                    </div>
 
-            </div>
+                </div>
+            </>}
+            {/* Painel expandido do lote */}
+            {expandedLote && (() => {
+                const { label: elabel, color: lc, entries: detailEntries, fachadasFiles: lf = [], status: ls, ippucReopenData } = expandedLote;
+                const base = import.meta.env.BASE_URL;
+                const allUrls = lf.map(f => `${base}Produtos/Fachadas/${f}`);
+                const statusCfg: Record<LoteStatusTipo, { bg: string; border: string; color: string; icon: string; label: string }> = {
+                    unificado: { bg: 'rgba(251,146,60,0.12)', border: 'rgba(251,146,60,0.4)', color: '#c2410c', icon: '⊕', label: 'Unificado' },
+                    subdividido: { bg: 'rgba(99,102,241,0.10)', border: 'rgba(99,102,241,0.35)', color: '#4338ca', icon: '⊘', label: 'Subdividido' },
+                    sem_alteracao: { bg: 'rgba(34,197,94,0.10)', border: 'rgba(34,197,94,0.35)', color: '#15803d', icon: '✓', label: 'Sem alterações' },
+                };
+                const scfg = ls ? statusCfg[ls.tipo] : null;
+                const hasLegend = layers && layers.some(l => layerVisibility?.[l.id] !== false && !l.downloadOnly && !l.compareOnly);
+                type ExpTab = 'detalhes' | 'legenda' | 'camadas' | 'relatorios' | 'atributos';
+                const tabDefs: { id: ExpTab; label: string }[] = [
+                    { id: 'detalhes', label: 'Detalhes' },
+                    { id: 'legenda', label: 'Legenda' },
+                    ...(downloadVisible ? [{ id: 'camadas' as ExpTab, label: 'Camadas' }] : []),
+                    ...(reportsVisible ? [{ id: 'relatorios' as ExpTab, label: 'Relatórios' }] : []),
+                    ...(attrVisible ? [{ id: 'atributos' as ExpTab, label: 'Atributos' }] : []),
+                ];
+                const visibleLayers = layers?.filter(l => layerVisibility?.[l.id] !== false && !l.downloadOnly && !l.compareOnly) ?? [];
+                const downloadableLayers = layers ?? [];
+                return (
+                    <div style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: panelWidth, zIndex: 400, display: 'flex', flexDirection: 'column', background: 'rgba(255,255,255,0.97)', backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)', borderLeft: '1px solid rgba(0,0,0,0.10)', boxShadow: '-4px 0 24px rgba(0,0,0,0.12)', pointerEvents: 'auto' }}>
+                        {/* resize handle */}
+                        <div onMouseDown={onResizeMouseDown} style={{ position: 'absolute', left: -3, top: 0, bottom: 0, width: 6, cursor: 'col-resize', zIndex: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <div style={{ width: 3, height: 32, borderRadius: 99, background: 'rgba(0,0,0,0.15)' }} />
+                        </div>
+                        {/* header */}
+                        <div style={{ padding: '12px 16px 10px', borderBottom: '1px solid rgba(0,0,0,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <div style={{ width: 10, height: 10, borderRadius: '50%', background: lc, flexShrink: 0 }} />
+                                <span style={{ fontSize: 14, fontWeight: 700, color: '#1c1c1e', fontFamily: "-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif", letterSpacing: '-.01em' }}>{elabel}</span>
+                            </div>
+                            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                                {(ippucReopenData || expandedLote?.reopenKey) && <button
+                                    onClick={() => {
+                                        if (ippucReopenData && map) {
+                                            map.getTargetElement().dispatchEvent(new CustomEvent('ippuc-reopen-popup', { detail: ippucReopenData }));
+                                        } else if (expandedLote?.reopenKey && map) {
+                                            const cb = (map.getTargetElement() as any).__popupReopenCbs?.[expandedLote.reopenKey];
+                                            if (cb) cb();
+                                        }
+                                        setExpandedLote(null);
+                                    }}
+                                    title="Voltar ao popup"
+                                    style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.22)', borderRadius: 8, padding: '4px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600, color: '#3b82f6', whiteSpace: 'nowrap' }}>
+                                    <svg width="11" height="11" viewBox="0 0 11 11" fill="none"><path d="M7 2H2v7h7V4" stroke="#3b82f6" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /><path d="M5 2l2-2 2 2" stroke="#3b82f6" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                                    Popup
+                                </button>}
+                                <button onClick={() => setExpandedLote(null)} title="Fechar" style={{ background: 'rgba(120,120,128,0.16)', border: 'none', borderRadius: '50%', width: 24, height: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, color: '#636366', flexShrink: 0 }}>✕</button>
+                            </div>
+                        </div>
+                        {/* tabs */}
+                        <div style={{ position: 'relative', borderBottom: '1px solid rgba(0,0,0,0.08)', flexShrink: 0, display: 'flex', alignItems: 'stretch' }}>
+                            {tabScroll.left && <>
+                                <button onClick={() => { tabBarRef.current?.scrollBy({ left: -100, behavior: 'smooth' }); }} style={{ flexShrink: 0, width: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: 'none', borderBottom: '2px solid transparent', cursor: 'pointer', color: '#8e8e93', fontSize: 16, lineHeight: 1, zIndex: 2 }}>‹</button>
+                                <div style={{ position: 'absolute', left: 26, top: 0, bottom: 1, width: 36, background: 'linear-gradient(to right, rgba(255,255,255,0.97) 20%, transparent)', pointerEvents: 'none', zIndex: 1 }} />
+                            </>}
+                            <div ref={tabBarRef} style={{ flex: 1, display: 'flex', overflowX: 'hidden' }} onScroll={checkTabScroll}>
+                                {tabDefs.map(tab => (
+                                    <button key={tab.id} onClick={() => setExpandedTab(tab.id)} style={{ flexShrink: 0, padding: '8px 14px', fontSize: 12, fontWeight: 600, color: expandedTab === tab.id ? '#3b82f6' : '#8e8e93', background: 'none', border: 'none', borderBottom: expandedTab === tab.id ? '2px solid #3b82f6' : '2px solid transparent', cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: "-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif" }}>
+                                        {tab.label}
+                                    </button>
+                                ))}
+                            </div>
+                            {tabScroll.right && <>
+                                <div style={{ position: 'absolute', right: 26, top: 0, bottom: 1, width: 36, background: 'linear-gradient(to left, rgba(255,255,255,0.97) 20%, transparent)', pointerEvents: 'none', zIndex: 1 }} />
+                                <button onClick={() => { tabBarRef.current?.scrollBy({ left: 100, behavior: 'smooth' }); }} style={{ flexShrink: 0, width: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: 'none', borderBottom: '2px solid transparent', cursor: 'pointer', color: '#8e8e93', fontSize: 16, lineHeight: 1, zIndex: 2 }}>›</button>
+                            </>}
+                        </div>
+                        {/* content */}
+                        <div style={expandedTab === 'atributos' ? { flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' } : { flex: 1, overflowY: 'auto', padding: '14px 16px' }}>
+                            {expandedTab === 'detalhes' && (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                                    {/* status badge — IPPUC only */}
+                                    {ls && scfg && <div style={{ padding: '8px 10px', borderRadius: 8, background: scfg.bg, border: `1px solid ${scfg.border}`, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                            <span style={{ fontSize: 14, color: scfg.color }}>{scfg.icon}</span>
+                                            <span style={{ fontSize: 12, fontWeight: 700, color: scfg.color }}>{scfg.label}</span>
+                                            <span style={{ fontSize: 11, color: '#6b7280', marginLeft: 2 }}>— Levantamento 2026</span>
+                                        </div>
+                                        <span style={{ fontSize: 11, fontWeight: 500, color: '#374151', paddingLeft: 20 }}>{ls.nota}</span>
+                                        {ls.alerta && <div style={{ marginTop: 4, padding: '5px 8px', borderRadius: 6, background: 'rgba(234,179,8,0.10)', border: '1px solid rgba(234,179,8,0.35)', display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+                                            <span style={{ fontSize: 13, flexShrink: 0 }}>⚠️</span>
+                                            <span style={{ fontSize: 10, fontWeight: 600, color: '#92400e', lineHeight: 1.35 }}>{ls.alerta}</span>
+                                        </div>}
+                                    </div>}
+                                    {/* atributos */}
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+                                        {detailEntries.map(([k, v]) => (
+                                            <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, padding: '6px 0', borderBottom: '1px solid rgba(0,0,0,0.05)' }}>
+                                                <span style={{ fontSize: 11, fontWeight: 600, color: '#8e8e93', textTransform: 'uppercase', letterSpacing: '.05em', whiteSpace: 'nowrap', flexShrink: 0 }}>{k}</span>
+                                                <span style={{ fontSize: 12, fontWeight: 500, color: '#1c1c1e', textAlign: 'right', wordBreak: 'break-word' }}>{formatVal(v)}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    {/* fachadas */}
+                                    {lf.length > 0 && (
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                <div><span style={{ fontSize: 11, fontWeight: 700, color: '#8e8e93', textTransform: 'uppercase', letterSpacing: '.05em' }}>Fachada{lf.length > 1 ? 's' : ''}</span><span style={{ fontSize: 10, color: '#a1a1aa', marginLeft: 6 }}>Levantamento 2026</span></div>
+                                                <a href={allUrls[0]} target="_blank" rel="noopener" style={{ fontSize: 10, fontWeight: 600, color: '#3b82f6', textDecoration: 'none', padding: '2px 8px', borderRadius: 5, border: '1px solid rgba(59,130,246,0.3)', background: 'rgba(59,130,246,0.07)' }}>Abrir</a>
+                                            </div>
+                                            {lf.length > 1 ? (
+                                                <>
+                                                    <img id="exp-main-img" src={allUrls[0]} style={{ width: '100%', height: 'auto', maxHeight: 420, objectFit: 'contain', background: 'rgba(0,0,0,0.04)', borderRadius: 10, border: '1px solid rgba(0,0,0,0.08)', cursor: 'zoom-in', display: 'block' }} onClick={() => { const lb = document.getElementById('ippuc-lightbox') as any; lb?.remove(); const url = (document.getElementById('exp-main-img') as HTMLImageElement)?.src ?? allUrls[0]; const ev = new CustomEvent('ippuc-lb-open', { detail: { src: url, all: allUrls } }); document.body.dispatchEvent(ev); }} />
+                                                    <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
+                                                        {allUrls.map((u, i) => (
+                                                            <img key={i} src={u} style={{ height: 56, width: 'auto', borderRadius: 6, objectFit: 'cover', cursor: 'pointer', flexShrink: 0, border: `2px solid ${i === 0 ? '#3b82f6' : 'rgba(0,0,0,0.08)'}` }}
+                                                                onClick={_e => {
+                                                                    const mainEl = document.getElementById('exp-main-img') as HTMLImageElement | null;
+                                                                    if (mainEl) mainEl.src = u;
+                                                                    const openEl = document.querySelector<HTMLAnchorElement>('#exp-open-link');
+                                                                    if (openEl) openEl.href = u;
+                                                                    document.querySelectorAll<HTMLImageElement>('[data-exp-thumb]').forEach((t, j) => { t.style.borderColor = j === i ? '#3b82f6' : 'rgba(0,0,0,0.08)'; });
+                                                                }}
+                                                                data-exp-thumb={String(i)}
+                                                            />
+                                                        ))}
+                                                    </div>
+                                                </>
+                                            ) : (
+                                                <img src={allUrls[0]} style={{ width: '100%', height: 'auto', maxHeight: 420, objectFit: 'contain', background: 'rgba(0,0,0,0.04)', borderRadius: 10, border: '1px solid rgba(0,0,0,0.08)', cursor: 'zoom-in', display: 'block' }} />
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                            {expandedTab === 'legenda' && (
+                                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                    {hasLegend && <LegendContent layers={visibleLayers} />}
+                                    {hasLegend && <div style={{ margin: '6px 14px', borderTop: '1px solid rgba(0,0,0,0.08)' }} />}
+                                    <div style={{ padding: '4px 14px 8px' }}>
+                                        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.09em', color: '#8e8e93', textTransform: 'uppercase', marginBottom: 8, fontFamily: '-apple-system,sans-serif' }}>Mapa Cadastral IPPUC</div>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                            {IPPUC_GROUPS.map(g => (
+                                                <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                                    {g.type === 'line'
+                                                        ? <div style={{ width: 18, height: 3, borderRadius: 2, background: g.defColor, flexShrink: 0 }} />
+                                                        : <div style={{ width: 18, height: 14, borderRadius: 3, background: g.defColor + '55', border: `1.5px solid ${g.defColor}`, flexShrink: 0 }} />}
+                                                    <span style={{ fontSize: 12, fontWeight: 500, color: '#1c1c1e', fontFamily: "-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif" }}>{g.label}</span>
+                                                </div>
+                                            ))}
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                                <svg width="18" height="14" viewBox="0 0 18 14" style={{ flexShrink: 0, borderRadius: 3, overflow: 'hidden' }}>
+                                                    <rect width="18" height="14" fill="#6aaa5a" /><rect x="1" y="1" width="5" height="4" fill="#b0a898" /><rect x="8" y="1" width="5" height="3" fill="#c4bdb2" /><rect x="1" y="7" width="6" height="6" fill="#d4c9a8" /><rect x="7" y="0" width="2" height="14" fill="#888070" opacity={0.7} /><rect x="0" y="6" width="18" height="2" fill="#888070" opacity={0.7} /><rect x="11" y="8" width="4" height="4" fill="#d97040" />
+                                                </svg>
+                                                <span style={{ fontSize: 12, fontWeight: 500, color: '#1c1c1e', fontFamily: "-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif" }}>Ortofoto</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                            {expandedTab === 'camadas' && <DownloadContent layers={downloadableLayers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} />}
+                            {expandedTab === 'relatorios' && <ReportsContent />}
+                            {expandedTab === 'atributos' && <AttrContent layers={downloadableLayers} stretch />}
+                        </div>
+                    </div>
+                );
+            })()}
         </div>
     );
 };
@@ -1486,9 +1991,10 @@ interface MapProps {
     sidebarOpen?: boolean;
     footerHidden?: boolean;
     compareMode?: boolean;
+    onExpandedPanelWidth?: (w: number) => void;
 }
 
-const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false, attrVisible = false, reportsVisible = false, onToggleLayer, sidebarOpen = false, footerHidden = true, compareMode = false }: MapProps) => {
+const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false, attrVisible = false, reportsVisible = false, onToggleLayer, sidebarOpen = false, footerHidden = true, compareMode = false, onExpandedPanelWidth }: MapProps) => {
     const mapRef = useRef<HTMLDivElement>(null);
     const olMapRef = useRef<OLMap | null>(null);
     const [olMap, setOlMap] = useState<OLMap | null>(null);
@@ -1501,6 +2007,11 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
     const [rasterLoading, setRasterLoading] = useState<string | null>(null);
     const [cursorCoords, setCursorCoords] = useState<{ lat: number; lng: number } | null>(null);
     const [coordsCollapsed, setCoordsCollapsed] = useState(false);
+    const [swipeExpanded, setSwipeExpanded] = useState(false);
+    const [panelWidth, setPanelWidth] = useState(380);
+    useEffect(() => {
+        onExpandedPanelWidth?.(swipeExpanded ? Math.max(0, panelWidth - 380) : 0);
+    }, [swipeExpanded, panelWidth, onExpandedPanelWidth]);
     const { isMobile } = useBreakpoint();
 
     const attribution = BASE_LAYER_CONFIGS[baseLayer]?.attribution ?? '';
@@ -1563,9 +2074,9 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
                                 : <GeoJSONLayer key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} />
                 ))}
 
-                <SwipeCompare map={olMap} active={compareMode} panelOpen={!isMobile && (legendVisible || downloadVisible || attrVisible || reportsVisible)} />
+                <SwipeCompare map={olMap} active={compareMode} panelOpen={!isMobile && (legendVisible || downloadVisible || attrVisible || reportsVisible)} layers={layers} layerVisibility={layerVisibility} onExpandedChange={setSwipeExpanded} downloadVisible={downloadVisible} attrVisible={attrVisible} reportsVisible={reportsVisible} onToggleLayer={onToggleLayer} panelWidth={panelWidth} onPanelWidthChange={setPanelWidth} />
 
-                {!isMobile && <CoordsPanel coords={cursorCoords} collapsed={coordsCollapsed} onToggle={() => setCoordsCollapsed(c => !c)} hidden={sidebarOpen} />}
+                {!isMobile && <CoordsPanel coords={cursorCoords} collapsed={coordsCollapsed} onToggle={() => setCoordsCollapsed(c => !c)} hidden={sidebarOpen || swipeExpanded} />}
 
                 {rasterLoading && (
                     <div
@@ -1591,12 +2102,13 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
 
                 {isMobile
                     ? <MapPanelSheet layers={layers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} reportsVisible={!!reportsVisible} />
-                    : (legendVisible || downloadVisible || attrVisible || reportsVisible) && <MapPanel layers={layers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} reportsVisible={!!reportsVisible} />
+                    : !swipeExpanded && (legendVisible || downloadVisible || attrVisible || reportsVisible) && <MapPanel layers={layers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} reportsVisible={!!reportsVisible} />
                 }
 
                 <div
                     style={{
-                        position: 'absolute', bottom: 0, right: 0, zIndex: 1000,
+                        position: 'absolute', bottom: 0, right: swipeExpanded ? panelWidth : 0, zIndex: 1000,
+                        transition: 'right 0.25s ease',
                         display: sidebarOpen ? 'none' : undefined,
                         background: isMobile ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.75)',
                         backdropFilter: 'blur(4px)',
