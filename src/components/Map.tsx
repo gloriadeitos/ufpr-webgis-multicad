@@ -679,7 +679,7 @@ const GeoJSONLayer = ({ layer, visible, map }: { layer: LayerConfig; visible: bo
                 const monoMatch = (props['Name'] as string | undefined)?.match(/^AP(\d+)$/i);
                 const monoNum = monoMatch ? parseInt(monoMatch[1], 10) : null;
                 const monoUrl = monoNum
-                    ? `${import.meta.env.BASE_URL}Produtos/Monografias/MONOGRAFIA_${monoNum}.pdf`
+                    ? `${import.meta.env.BASE_URL}Produtos/Monografias/MonografiaA${String(monoNum).padStart(2, '0')}.pdf`
                     : null;
                 const monoBtn = monoUrl
                     ? `<div style="display:flex;gap:6px;margin-top:8px">

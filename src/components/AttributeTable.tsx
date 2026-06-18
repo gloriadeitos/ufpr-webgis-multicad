@@ -65,7 +65,7 @@ const AttributeTable = ({ layers, height, onHeightChange, onClose, onResizeStart
     const hasMonoCol = MONO_LAYER_IDS.has(activeTab);
     const getMonoUrl = (name: string | undefined) => {
         const m = name?.match(/^AP(\d+)$/i);
-        return m ? `${import.meta.env.BASE_URL}Produtos/Monografias/MONOGRAFIA_${parseInt(m[1], 10)}.pdf` : null;
+        return m ? `${import.meta.env.BASE_URL}Produtos/Monografias/MonografiaA${String(parseInt(m[1], 10)).padStart(2, '0')}.pdf` : null;
     };
 
     // WHERE clause filter
