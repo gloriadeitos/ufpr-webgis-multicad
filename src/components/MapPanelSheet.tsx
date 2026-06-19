@@ -24,13 +24,15 @@ interface MapPanelSheetProps {
     layers: LayerConfig[];
     layerVisibility: Record<string, boolean>;
     onToggleLayer?: (id: string) => void;
+    onSetLayersVisible?: (ids: string[], visible: boolean) => void;
     legendVisible: boolean;
     downloadVisible: boolean;
     attrVisible?: boolean;
     reportsVisible?: boolean;
+    compareActive?: boolean;
 }
 
-const MapPanelSheet = ({ layers, layerVisibility, onToggleLayer, legendVisible, downloadVisible, attrVisible, reportsVisible }: MapPanelSheetProps) => {
+const MapPanelSheet = ({ layers, layerVisibility, onToggleLayer, onSetLayersVisible, legendVisible, downloadVisible, attrVisible, reportsVisible, compareActive }: MapPanelSheetProps) => {
     const { activePanels, effectiveTab, setActiveTab, showTabs } = usePanelTabs({
         legendVisible, downloadVisible, attrVisible, reportsVisible,
     });
@@ -43,7 +45,10 @@ const MapPanelSheet = ({ layers, layerVisibility, onToggleLayer, legendVisible, 
 
     if (activePanels.length === 0) return null;
 
-    const visibleLayers = layers.filter(l => !l.downloadOnly && layerVisibility[l.id] !== false);
+    // visibleLayers unused — kept for future use
+    const _visibleLayers = layers.filter(l => !l.downloadOnly && !l.compareOnly && layerVisibility[l.id] !== false);
+    void _visibleLayers;
+    const legendLayers = layers.filter(l => !l.downloadOnly && !l.compareOnly);
     const downloadableLayers = layers.filter(l => l.file || l.url);
 
     return (
@@ -107,7 +112,7 @@ const MapPanelSheet = ({ layers, layerVisibility, onToggleLayer, legendVisible, 
                     )}
 
                     {effectiveTab === 'attr' && <AttrContent layers={layers} fluid />}
-                    {effectiveTab === 'legend' && <LegendContent layers={visibleLayers} />}
+                    {effectiveTab === 'legend' && <LegendContent layers={legendLayers} allLayers={legendLayers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} onSetLayersVisible={onSetLayersVisible} compareActive={compareActive} />}
                     {effectiveTab === 'download' && <DownloadContent layers={downloadableLayers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} fluid />}
                     {effectiveTab === 'reports' && <ReportsContent fluid />}
                 </div>

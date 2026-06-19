@@ -28,6 +28,19 @@ const alunos = [
   },
 ];
 
+const professores = [
+  {
+    nome: 'Luciene Delazari',
+    linkedin: 'https://www.linkedin.com/in/luciene-delazari-a5405b11b/',
+    foto: 'https://ui-avatars.com/api/?name=Luciene+Delazari&background=1e3a5f&color=fff&bold=true&size=128',
+  },
+  {
+    nome: 'Leonardo Ercolin Filho',
+    linkedin: 'https://www.linkedin.com/in/leonardo-ercolin-filho-7a105620/',
+    foto: 'https://ui-avatars.com/api/?name=Leonardo+Ercolin&background=1e3a5f&color=fff&bold=true&size=128',
+  },
+];
+
 const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
   return (
     <>
@@ -73,6 +86,36 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
               />
               <div className="flex-1 min-w-0">
                 <p className="text-[13px] font-medium text-gray-900 leading-tight truncate">{aluno.nome}</p>
+                <p className="text-[11px] text-blue-500 mt-0.5 flex items-center gap-1">
+                  <FontAwesomeIcon icon={faLinkedinBrand} className="text-[10px]" />
+                  LinkedIn
+                </p>
+              </div>
+            </a>
+          ))}
+
+          {/* Separador professores */}
+          <div className="flex items-center gap-2 pt-2 pb-1">
+            <div className="flex-1 h-px bg-gray-200/70" />
+            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Professores</p>
+            <div className="flex-1 h-px bg-gray-200/70" />
+          </div>
+
+          {professores.map((prof, i) => (
+            <a
+              key={i}
+              href={prof.linkedin}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 px-3 py-3 rounded-2xl bg-white/60 hover:bg-white border border-gray-100 hover:border-gray-200 transition-all duration-150 group"
+            >
+              <img
+                src={prof.foto}
+                alt={prof.nome}
+                className="w-10 h-10 rounded-full object-cover shrink-0"
+              />
+              <div className="flex-1 min-w-0">
+                <p className="text-[13px] font-medium text-gray-900 leading-tight truncate">{prof.nome}</p>
                 <p className="text-[11px] text-blue-500 mt-0.5 flex items-center gap-1">
                   <FontAwesomeIcon icon={faLinkedinBrand} className="text-[10px]" />
                   LinkedIn

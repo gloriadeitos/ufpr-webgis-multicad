@@ -58,6 +58,7 @@ const LAYERS: LayerDockItem[] = [
 ];
 
 const DEFAULT_VISIBLE = new Set(['lotes_adc', 'edif_adc', 'edif_sup', 'area_verde', 'ortofoto', 'pontos_controle', 'pontos_apoio']);
+const IPPUC_LAYER_IDS = ['ippuc_lotes', 'ippuc_arruamento', 'ippuc_edificacoes', 'ippuc_piscina', 'ippuc_area_verde'];
 
 const Home = () => {
   const { isMobile } = useBreakpoint();
@@ -80,6 +81,28 @@ const Home = () => {
 
   const handleToggleLayer = (id: string) => {
     setLayerVisibility(prev => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleSetLayersVisible = (ids: string[], visible: boolean) => {
+    setLayerVisibility(prev => {
+      const next = { ...prev };
+      ids.forEach(id => { next[id] = visible; });
+      return next;
+    });
+  };
+
+  // Ao abrir o compare, ativa todas as camadas IPPUC
+  const handleToggleCompare = () => {
+    setCompareMode(prev => {
+      if (!prev) {
+        setLayerVisibility(lv => {
+          const next = { ...lv };
+          IPPUC_LAYER_IDS.forEach(id => { next[id] = true; });
+          return next;
+        });
+      }
+      return !prev;
+    });
   };
 
   // Fecha todos os painéis abertos (legenda, download, atributos, galeria)
@@ -111,7 +134,7 @@ const Home = () => {
         reportsVisible={reportsVisible}
         onToggleReports={() => setReportsVisible(v => !v)}
         compareMode={compareMode}
-        onToggleCompare={() => setCompareMode(v => !v)}
+        onToggleCompare={handleToggleCompare}
         onCloseAll={closeAllPanels}
       />
 
@@ -133,6 +156,7 @@ const Home = () => {
                 attrVisible={attrSimpleOpen}
                 reportsVisible={reportsVisible}
                 onToggleLayer={handleToggleLayer}
+                onSetLayersVisible={handleSetLayersVisible}
                 sidebarOpen={sidebarOpen}
                 footerHidden={footerHidden}
                 compareMode={compareMode}

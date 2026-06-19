@@ -19,20 +19,23 @@ interface MapPanelProps {
     layers: LayerConfig[];
     layerVisibility: Record<string, boolean>;
     onToggleLayer?: (id: string) => void;
+    onSetLayersVisible?: (ids: string[], visible: boolean) => void;
     legendVisible: boolean;
     downloadVisible: boolean;
     attrVisible?: boolean;
     reportsVisible?: boolean;
+    compareActive?: boolean;
 }
 
-const MapPanel = ({ layers, layerVisibility, onToggleLayer, legendVisible, downloadVisible, attrVisible, reportsVisible }: MapPanelProps) => {
+const MapPanel = ({ layers, layerVisibility, onToggleLayer, onSetLayersVisible, legendVisible, downloadVisible, attrVisible, reportsVisible, compareActive }: MapPanelProps) => {
     const { activePanels, effectiveTab, setActiveTab, showTabs } = usePanelTabs({
         legendVisible, downloadVisible, attrVisible, reportsVisible,
     });
 
     if (activePanels.length === 0) return null;
 
-    const visibleLayers = layers.filter(l => !l.downloadOnly && layerVisibility[l.id] !== false);
+    const visibleLayers = layers.filter(l => !l.downloadOnly && !l.compareOnly && layerVisibility[l.id] !== false);
+    const legendLayers = layers.filter(l => !l.downloadOnly && !l.compareOnly);
     const downloadableLayers = layers.filter(l => l.file || l.url);
     const isAttr = effectiveTab === 'attr';
 
@@ -49,7 +52,7 @@ const MapPanel = ({ layers, layerVisibility, onToggleLayer, legendVisible, downl
             borderRadius: '14px',
             overflow: 'hidden',
             minWidth: isAttr ? '0' : '160px',
-            pointerEvents: (downloadVisible || attrVisible || reportsVisible) ? 'auto' : 'none',
+            pointerEvents: (downloadVisible || attrVisible || reportsVisible || compareActive) ? 'auto' : 'none',
         }}>
             {showTabs && (
                 <TabBar
@@ -60,7 +63,7 @@ const MapPanel = ({ layers, layerVisibility, onToggleLayer, legendVisible, downl
             )}
 
             {effectiveTab === 'attr' && <AttrContent layers={layers} />}
-            {effectiveTab === 'legend' && <LegendContent layers={visibleLayers} />}
+            {effectiveTab === 'legend' && <LegendContent layers={legendLayers} allLayers={legendLayers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} onSetLayersVisible={onSetLayersVisible} compareActive={compareActive} />}
             {effectiveTab === 'download' && <DownloadContent layers={downloadableLayers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} />}
             {effectiveTab === 'reports' && <ReportsContent />}
         </div>

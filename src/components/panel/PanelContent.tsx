@@ -93,54 +93,89 @@ export const TabBar = ({ activePanels, effectiveTab, onTabChange, fluid }: {
 
 // ── Legend content ────────────────────────────────────────────────────────────
 
-export const LegendContent = ({ layers }: { layers: LayerConfig[] }) => (
-    <div style={{ padding: '10px 0' }}>
-        <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.08em', color: '#8e8e93', textTransform: 'uppercase', marginBottom: '8px', fontFamily: sf, padding: '0 14px' }}>
-            Legenda
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '0 14px' }}>
-            {layers.map(layer => (
-                <div key={layer.id} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <div style={{ width: '18px', height: '14px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        {layer.id === 'ortofoto' ? (
-                            <svg width="18" height="14" viewBox="0 0 18 14" style={{ borderRadius: '3px', overflow: 'hidden', display: 'block' }}>
-                                <rect width="18" height="14" fill="#6aaa5a" />
-                                <rect x="1" y="1" width="5" height="4" fill="#b0a898" />
-                                <rect x="8" y="1" width="5" height="3" fill="#c4bdb2" />
-                                <rect x="1" y="7" width="6" height="6" fill="#d4c9a8" />
-                                <rect x="7" y="0" width="2" height="14" fill="#888070" opacity="0.7" />
-                                <rect x="0" y="6" width="18" height="2" fill="#888070" opacity="0.7" />
-                                <rect x="11" y="8" width="4" height="4" fill="#d97040" />
-                            </svg>
-                        ) : layer.id === 'mds' ? (
-                            <svg width="18" height="14" viewBox="0 0 18 14" style={{ borderRadius: '3px', overflow: 'hidden', display: 'block' }}>
-                                <defs>
-                                    <linearGradient id="mds-grad" x1="0" y1="1" x2="0" y2="0">
-                                        <stop offset="0%" stopColor="#1a1a2e" />
-                                        <stop offset="30%" stopColor="#4a5568" />
-                                        <stop offset="60%" stopColor="#a0aec0" />
-                                        <stop offset="100%" stopColor="#f7fafc" />
-                                    </linearGradient>
-                                </defs>
-                                <rect width="18" height="14" fill="url(#mds-grad)" />
-                                <polyline points="0,12 3,8 6,10 9,5 12,7 15,3 18,4" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="0.8" />
-                            </svg>
-                        ) : layer.geometryType === 'point' ? (
-                            <svg width="14" height="14" viewBox="0 0 14 14">
-                                <circle cx="7" cy="7" r="5.5" fill={layer.color + '55'} stroke={layer.color} strokeWidth="1.5" />
-                                <circle cx="7" cy="7" r="2" fill={layer.color} />
-                            </svg>
-                        ) : layer.geometryType === 'line'
-                            ? <div style={{ width: '18px', height: '3px', borderRadius: '2px', background: layer.color }} />
-                            : <div style={{ width: '18px', height: '14px', borderRadius: '3px', background: layer.color + '55', border: `1.5px solid ${layer.color}` }} />
-                        }
-                    </div>
-                    <span style={{ fontSize: '12px', fontWeight: 500, color: '#1c1c1e', fontFamily: sf }}>{layer.label}</span>
+export const LegendContent = ({ layers, allLayers, layerVisibility, onToggleLayer, onSetLayersVisible, compareActive }: { layers: LayerConfig[]; allLayers?: LayerConfig[]; layerVisibility?: Record<string, boolean>; onToggleLayer?: (id: string) => void; onSetLayersVisible?: (ids: string[], visible: boolean) => void; compareActive?: boolean; }) => {
+    const toggleable = (allLayers ?? layers).filter(l => l.id !== 'ortofoto' && l.id !== 'mds' && !l.compareOnly && !l.downloadOnly);
+    const allOn = toggleable.length > 0 && toggleable.every(l => layerVisibility ? layerVisibility[l.id] !== false : true);
+    const handleToggleAll = () => {
+        if (toggleable.length === 0) return;
+        if (onSetLayersVisible) {
+            onSetLayersVisible(toggleable.map(l => l.id), !allOn);
+        } else if (onToggleLayer) {
+            toggleable.forEach(l => {
+                const visible = layerVisibility ? layerVisibility[l.id] !== false : true;
+                if (allOn ? visible : !visible) onToggleLayer(l.id);
+            });
+        }
+    };
+    const points = layers.filter(l => l.geometryType === 'point');
+    const others = layers.filter(l => l.geometryType !== 'point' && l.type !== 'tiles' && l.type !== 'raster');
+    const rasters = layers.filter(l => l.type === 'tiles' || l.type === 'raster');
+    const renderLayer = (layer: LayerConfig) => {
+        const on = layerVisibility ? layerVisibility[layer.id] !== false : true;
+        return (
+            <div key={layer.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', opacity: on ? 1 : 0.38, transition: 'opacity 0.15s' }}>
+                <div style={{ width: '18px', height: '14px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    {layer.id === 'ortofoto' ? (
+                        <svg width="18" height="14" viewBox="0 0 18 14" style={{ borderRadius: '3px', overflow: 'hidden', display: 'block' }}>
+                            <rect width="18" height="14" fill="#6aaa5a" />
+                            <rect x="1" y="1" width="5" height="4" fill="#b0a898" />
+                            <rect x="8" y="1" width="5" height="3" fill="#c4bdb2" />
+                            <rect x="1" y="7" width="6" height="6" fill="#d4c9a8" />
+                            <rect x="7" y="0" width="2" height="14" fill="#888070" opacity="0.7" />
+                            <rect x="0" y="6" width="18" height="2" fill="#888070" opacity="0.7" />
+                            <rect x="11" y="8" width="4" height="4" fill="#d97040" />
+                        </svg>
+                    ) : layer.id === 'mds' ? (
+                        <svg width="18" height="14" viewBox="0 0 18 14" style={{ borderRadius: '3px', overflow: 'hidden', display: 'block' }}>
+                            <defs>
+                                <linearGradient id="mds-grad" x1="0" y1="1" x2="0" y2="0">
+                                    <stop offset="0%" stopColor="#1a1a2e" />
+                                    <stop offset="30%" stopColor="#4a5568" />
+                                    <stop offset="60%" stopColor="#a0aec0" />
+                                    <stop offset="100%" stopColor="#f7fafc" />
+                                </linearGradient>
+                            </defs>
+                            <rect width="18" height="14" fill="url(#mds-grad)" />
+                            <polyline points="0,12 3,8 6,10 9,5 12,7 15,3 18,4" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="0.8" />
+                        </svg>
+                    ) : layer.geometryType === 'point' ? (
+                        <svg width="14" height="14" viewBox="0 0 14 14">
+                            <circle cx="7" cy="7" r="5.5" fill={layer.color + '55'} stroke={layer.color} strokeWidth="1.5" />
+                            <circle cx="7" cy="7" r="2" fill={layer.color} />
+                        </svg>
+                    ) : layer.geometryType === 'line'
+                        ? <div style={{ width: '18px', height: '3px', borderRadius: '2px', background: layer.color }} />
+                        : <div style={{ width: '18px', height: '14px', borderRadius: '3px', background: layer.color + '55', border: `1.5px solid ${layer.color}` }} />
+                    }
                 </div>
-            ))}
+                <span style={{ fontSize: '12px', fontWeight: 500, color: '#1c1c1e', fontFamily: sf }}>{layer.label}</span>
+            </div>
+        );
+    };
+    return (
+        <div style={{ padding: '10px 0' }}>
+            <div style={{ padding: '0 14px', marginBottom: '8px' }}>
+                <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.08em', color: '#8e8e93', textTransform: 'uppercase', fontFamily: sf }}>Legenda</div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '0 14px' }}>
+                {[...points, ...others].map(renderLayer)}
+                {rasters.length > 0 && (
+                    <>
+                        <div style={{ borderTop: '1px solid rgba(0,0,0,0.08)', margin: '2px 0' }} />
+                        {rasters.map(renderLayer)}
+                    </>
+                )}
+            </div>
+            {compareActive && (onToggleLayer || onSetLayersVisible) && toggleable.length > 0 && (
+                <div style={{ padding: '8px 14px 0' }}>
+                    <button onClick={handleToggleAll} style={{ width: '100%', fontSize: '10px', fontWeight: 600, color: allOn ? '#ef4444' : '#3b82f6', background: allOn ? 'rgba(239,68,68,0.08)' : 'rgba(59,130,246,0.08)', border: `1px solid ${allOn ? 'rgba(239,68,68,0.25)' : 'rgba(59,130,246,0.25)'}`, borderRadius: '7px', padding: '5px 0', cursor: 'pointer', fontFamily: sf }}>
+                        {allOn ? 'Desativar todas' : 'Ativar todas'}
+                    </button>
+                </div>
+            )}
         </div>
-    </div>
-);
+    );
+};
 
 // ── Download content ──────────────────────────────────────────────────────────
 
@@ -176,11 +211,29 @@ export const DownloadContent = ({ layers, layerVisibility, onToggleLayer, fluid 
         marginBottom: '8px', fontFamily: sf, padding: '0 14px',
     };
 
+    // Toggleable layers = all except ortofoto/raster types
+    const toggleableLayers = layers.filter(l => l.type !== 'tiles' && l.type !== 'raster');
+    const allOn = toggleableLayers.every(l => layerVisibility ? layerVisibility[l.id] !== false : true);
+    const handleToggleAll = () => {
+        if (!onToggleLayer || toggleableLayers.length === 0) return;
+        toggleableLayers.forEach(l => {
+            const visible = layerVisibility ? layerVisibility[l.id] !== false : true;
+            if (allOn ? visible : !visible) onToggleLayer(l.id);
+        });
+    };
+
     return (
         <div style={{ padding: '10px 0', display: 'flex', alignItems: 'stretch' }}>
             {/* ── left: layer list ── */}
             <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={titleStyle}>Camadas</div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 14px', marginBottom: '8px' }}>
+                    <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.08em', color: '#8e8e93', textTransform: 'uppercase', fontFamily: sf }}>Camadas</div>
+                    {onToggleLayer && toggleableLayers.length > 0 && (
+                        <button onClick={handleToggleAll} style={{ fontSize: '9px', fontWeight: 600, color: allOn ? '#ef4444' : '#3b82f6', background: allOn ? 'rgba(239,68,68,0.08)' : 'rgba(59,130,246,0.08)', border: `1px solid ${allOn ? 'rgba(239,68,68,0.25)' : 'rgba(59,130,246,0.25)'}`, borderRadius: '5px', padding: '2px 7px', cursor: 'pointer', fontFamily: sf, whiteSpace: 'nowrap' }}>
+                            {allOn ? 'Desativar todas' : 'Ativar todas'}
+                        </button>
+                    )}
+                </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: fluid ? '6px' : '0', padding: fluid ? '0 10px' : '0' }}>
                     {layers.map(layer => {
                         const visible = layerVisibility ? layerVisibility[layer.id] !== false : true;

@@ -1,85 +1,12 @@
 {
-  "type": "FeatureCollection",
-  "features": [
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          -49.22815863,
-          -25.45623742,
-          918.951
-        ]
-      },
-      "properties": {
-        "Name": "AP02",
-        "Type": "Check Point",
-        "Elevation": 918.951
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          -49.22748404,
-          -25.45592055,
-          918.375
-        ]
-      },
-      "properties": {
-        "Name": "AP04",
-        "Type": "Check Point",
-        "Elevation": 918.375
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          -49.22630487,
-          -25.45693062,
-          915.054
-        ]
-      },
-      "properties": {
-        "Name": "AP08",
-        "Type": "Check Point",
-        "Elevation": 915.054
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          -49.22662436,
-          -25.45756121,
-          913.676
-        ]
-      },
-      "properties": {
-        "Name": "AP10",
-        "Type": "Check Point",
-        "Elevation": 913.676
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          -49.22810786,
-          -25.45708178,
-          917.095
-        ]
-      },
-      "properties": {
-        "Name": "AP14",
-        "Type": "Check Point",
-        "Elevation": 917.095
-      }
-    }
-  ]
+"type": "FeatureCollection",
+"name": "pontos_apoio",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::4979" } },
+"features": [
+{ "type": "Feature", "properties": { "Name": "A02", "Type": "Ponto de apoio", "Elevation": 918.951 }, "geometry": { "type": "Point", "coordinates": [ -49.22815863, -25.45623742, 918.951 ] } },
+{ "type": "Feature", "properties": { "Name": "A04", "Type": "Ponto de apoio", "Elevation": 918.375 }, "geometry": { "type": "Point", "coordinates": [ -49.22748404, -25.45592055, 918.375 ] } },
+{ "type": "Feature", "properties": { "Name": "A08", "Type": "Ponto de apoio", "Elevation": 915.054 }, "geometry": { "type": "Point", "coordinates": [ -49.22630487, -25.45693062, 915.054 ] } },
+{ "type": "Feature", "properties": { "Name": "A10", "Type": "Ponto de apoio", "Elevation": 913.676 }, "geometry": { "type": "Point", "coordinates": [ -49.22662436, -25.45756121, 913.676 ] } },
+{ "type": "Feature", "properties": { "Name": "A14", "Type": "Ponto de apoio", "Elevation": 917.095 }, "geometry": { "type": "Point", "coordinates": [ -49.22810786, -25.45708178, 917.095 ] } }
+]
 }

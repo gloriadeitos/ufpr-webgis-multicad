@@ -95,7 +95,7 @@ const Header = ({
             <h1 className="text-[15px] font-semibold text-gray-900 tracking-tight leading-none">
               WebSIG CTM
             </h1>
-            <p className="text-[11px] text-gray-400 mt-0.5 leading-none">Cadastro Técnico Multifinalitário</p>
+            <p className="text-[11px] text-gray-400 mt-0.5 leading-none">Disciplina GA135 - Cadastro Territorial Multifinalitário (Período 2026-1)</p>
           </div>
         </div>
 

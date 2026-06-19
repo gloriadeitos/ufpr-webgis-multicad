@@ -11,7 +11,7 @@ import TileArcGISRest from 'ol/source/TileArcGISRest';
 import GeoTIFFSource from 'ol/source/GeoTIFF';
 import { fromLonLat, transform } from 'ol/proj';
 import { GeoJSON } from 'ol/format';
-import { Style, Stroke, Fill, Circle as CircleStyle } from 'ol/style';
+import { Style, Stroke, Fill, Circle as CircleStyle, Text as OLText } from 'ol/style';
 import { defaults as defaultControls } from 'ol/control';
 import Overlay from 'ol/Overlay';
 import { getRenderPixel } from 'ol/render';
@@ -41,6 +41,22 @@ function formatVal(v: any): string {
         return Number.isInteger(n) ? String(n) : n.toFixed(3);
     }
     return String(v);
+}
+
+// Unidades de medida para campos comuns (chave em minúsculas)
+const FIELD_UNITS: Record<string, string> = {
+    area: ' m²',
+    comprimento: ' m', length: ' m',
+    perimetro: ' m', perimeter: ' m', extensao: ' m',
+    altura: ' m', height: ' m', largura: ' m', width: ' m',
+    elevation: ' m', altitude: ' m', cota: ' m',
+    'st_area(shape)': ' m²',
+    'st_perimeter(shape)': ' m',
+    'st_length(shape)': ' m',
+    x_coord: ' m', y_coord: ' m',
+};
+function getUnit(key: string): string {
+    return FIELD_UNITS[key.toLowerCase()] ?? '';
 }
 
 // Contexto de estado do swipe — ratio 0..1 e se compare está ativo
@@ -641,12 +657,7 @@ const GeoJSONLayer = ({ layer, visible, map }: { layer: LayerConfig; visible: bo
     useEffect(() => {
         if (!map) return;
 
-        const UNITS: Record<string, string> = {
-            area: ' m²', comprimento: ' m', length: ' m',
-            perimetro: ' m', perimeter: ' m', extensao: ' m',
-            altura: ' m', height: ' m', largura: ' m', width: ' m',
-        };
-        const getUnit = (key: string) => UNITS[key.toLowerCase()] ?? '';
+        // getUnit is defined at module level
 
         const handleClick = (evt: any) => {
             if (!vectorLayerRef.current || !popupOverlayRef.current) return;
@@ -1129,10 +1140,10 @@ const CoordsPanel = ({ coords, collapsed, onToggle, hidden }: {
 
 // Polígono dos 4 vértices da área de estudo — [lon, lat] WGS84
 const STUDY_AREA_POLYGON: [number, number][] = [
-    [-49.227953, -25.455691],
-    [-49.225965, -25.456483],
-    [-49.226555, -25.457683],
-    [-49.228562, -25.456900],
+    [-49.227966, -25.455638],
+    [-49.225911, -25.456465],
+    [-49.226527, -25.457750],
+    [-49.228627, -25.456943],
 ];
 
 // Mapeamento gtm_cod_lote → arquivos de fachada em public/Produtos/Fachadas/
@@ -1226,7 +1237,8 @@ const IPPUC_FILES: Record<string, { file: string; zIndex: number }> = {
 };
 
 // Retorna Style OL para cada camada IPPUC (normal ou tons de vermelho)
-function buildIppucStyle(key: string, red: boolean): Style {
+// Para arruamento retorna função de estilo por feature (inclui nome da rua)
+function buildIppucStyle(key: string, red: boolean): Style | ((feature: any) => Style | Style[]) {
     type Rgba = [number, number, number, number];
     const pal: Record<string, { fill: Rgba; stroke: Rgba; strokeW: number }> = {
         cadastral: { fill: red ? [210, 10, 0, 120] : [139, 92, 246, 120], stroke: red ? [180, 0, 0, 235] : [72, 30, 160, 230], strokeW: 1.5 },
@@ -1235,6 +1247,25 @@ function buildIppucStyle(key: string, red: boolean): Style {
         piscina: { fill: red ? [255, 0, 80, 120] : [5, 154, 180, 120], stroke: red ? [220, 0, 50, 235] : [5, 154, 180, 200], strokeW: 1.5 },
         area_verde: { fill: red ? [235, 120, 0, 120] : [14, 122, 52, 120], stroke: red ? [200, 90, 0, 230] : [14, 122, 52, 195], strokeW: 1 },
     };
+    if (key === 'arruamento') {
+        const p = pal.arruamento;
+        const strokeColor = `rgba(${p.stroke.join(',')})`;
+        return (feature: any) => {
+            const name: string = feature.get('gtm_nm_logradouro') ?? feature.get('nm_log_abrev') ?? '';
+            return new Style({
+                stroke: new Stroke({ color: strokeColor, width: p.strokeW }),
+                text: name ? new OLText({
+                    text: name,
+                    font: '600 10px -apple-system,sans-serif',
+                    placement: 'line',
+                    overflow: false,
+                    fill: new Fill({ color: red ? '#ff3c3c' : '#92610a' }),
+                    stroke: new Stroke({ color: 'rgba(255,255,255,0.85)', width: 3 }),
+                    offsetY: -4,
+                }) : undefined,
+            });
+        };
+    }
     const p = pal[key] ?? pal.edificacoes;
     return new Style({
         fill: new Fill({ color: `rgba(${p.fill.join(',')})` }),
@@ -1253,6 +1284,15 @@ const IPPUC_GROUPS = [
 
 type IppucVisKey = typeof IPPUC_GROUPS[number]['id'];
 type IppucVis = Record<IppucVisKey, boolean>;
+
+// Mapping between IppucVisKey and layer ids used in layerVisibility
+const IPPUC_VIS_KEY_TO_LAYER_ID: Record<IppucVisKey, string> = {
+    cadastral: 'ippuc_lotes',
+    arruamento: 'ippuc_arruamento',
+    edificacoes: 'ippuc_edificacoes',
+    piscina: 'ippuc_piscina',
+    area_verde: 'ippuc_area_verde',
+};
 
 interface ExpandedLoteData {
     props: Record<string, any>;
@@ -1285,9 +1325,13 @@ const SwipeCompare = ({ map, active, panelOpen = false, layers, layerVisibility,
     const ippucLayersRef = useRef<Partial<Record<IppucVisKey, VectorLayer<VectorSource>>>>({});
     const ortoimgLayerRef = useRef<TileLayer<XYZ> | null>(null);
     const swipeCtx = useContext(SwipeContext);
-    const [ippucVis, setIppucVis] = useState<IppucVis>({
-        cadastral: true, arruamento: true, edificacoes: true, piscina: true, area_verde: true,
-    });
+    // Derive ippucVis from layerVisibility so legend and Camadas tab stay in sync
+    const ippucVis = useMemo<IppucVis>(() => {
+        const keys = Object.keys(IPPUC_VIS_KEY_TO_LAYER_ID) as IppucVisKey[];
+        return Object.fromEntries(
+            keys.map(k => [k, layerVisibility?.[IPPUC_VIS_KEY_TO_LAYER_ID[k]] ?? true])
+        ) as IppucVis;
+    }, [layerVisibility]);
     const ippucVisRef = useRef(ippucVis);
     ippucVisRef.current = ippucVis;
     const [ortoimgVisible, setOrtoimgVisible] = useState(true);
@@ -1413,10 +1457,12 @@ const SwipeCompare = ({ map, active, panelOpen = false, layers, layerVisibility,
                 const ortoimgLayer = new TileLayer({
                     source: new XYZ({
                         url: 'https://geocuritiba.ippuc.org.br/server/rest/services/Hosted/Ortofotos2019/MapServer/WMTS/tile/1.0.0/Hosted_Ortofotos2019/default/GoogleMapsCompatible/{z}/{y}/{x}',
+                        minZoom: 16,
                         maxZoom: 23,
                         crossOrigin: 'anonymous',
                         attributions: '© IPPUC – Ortofoto 2019',
                     }),
+                    opacity: 0.85,
                     zIndex: 4,
                 });
                 addRightClipWithArea(ortoimgLayer);
@@ -1529,7 +1575,7 @@ const SwipeCompare = ({ map, active, panelOpen = false, layers, layerVisibility,
                     const rows = entries.map(([k, v]) => `
                         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0;border-bottom:1px solid rgba(0,0,0,0.05)">
                             <span style="font-size:11px;font-weight:600;color:#8e8e93;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;flex-shrink:0">${k}</span>
-                        <span style="font-size:12px;font-weight:500;color:#1c1c1e;text-align:right;word-break:break-word">${formatVal(v)}</span>
+                        <span style="font-size:12px;font-weight:500;color:#1c1c1e;text-align:right;word-break:break-word">${formatVal(v)}${getUnit(k)}</span>
                         </div>`).join('');
                     // Badge de status do lote (levantamento 2026)
                     const loteStatus = key === 'cadastral' ? (LOTE_STATUS_MAP[String(props.gtm_cod_lote ?? '')] ?? { tipo: 'sem_alteracao' as LoteStatusTipo, nota: 'Sem alterações detectadas em campo' }) : null;
@@ -1800,7 +1846,7 @@ const SwipeCompare = ({ map, active, panelOpen = false, layers, layerVisibility,
                 {/* legenda IPPUC — painel direito, abaixo da legenda principal se aberta */}
                 <div style={{
                     position: 'absolute',
-                    top: panelOpen ? 275 : 16,
+                    top: panelOpen ? 335 : 76,
                     right: 12,
                     background: 'rgba(255,255,255,0.88)',
                     backdropFilter: 'blur(16px)',
@@ -1814,22 +1860,20 @@ const SwipeCompare = ({ map, active, panelOpen = false, layers, layerVisibility,
                     userSelect: 'none',
                     transition: 'top 0.2s',
                 }}>
-                    <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.09em', color: '#8e8e93', textTransform: 'uppercase', marginBottom: '6px', fontFamily: '-apple-system,sans-serif' }}>
-                        Mapa Cadastral IPPUC
-                    </div>
+                    <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.09em', color: '#8e8e93', textTransform: 'uppercase', fontFamily: '-apple-system,sans-serif', marginBottom: '6px' }}>Mapa Cadastral IPPUC</div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                         {IPPUC_GROUPS.map(g => {
                             const on = ippucVis[g.id];
                             const color = g.defColor;
                             return (
-                                <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', opacity: on ? 1 : 0.42, transition: 'opacity 0.15s' }} onClick={() => setIppucVis(v => ({ ...v, [g.id]: !v[g.id] }))}>
+                                <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', opacity: on ? 1 : 0.42, transition: 'opacity 0.15s' }} onClick={() => onToggleLayer?.(IPPUC_VIS_KEY_TO_LAYER_ID[g.id])}>
                                     {g.type === 'line'
                                         ? <div style={{ width: '18px', height: '3px', borderRadius: '2px', background: color, flexShrink: 0 }} />
                                         : <div style={{ width: '18px', height: '14px', borderRadius: '3px', background: color + '55', border: `1.5px solid ${color}`, flexShrink: 0 }} />
                                     }
                                     <span style={{ fontSize: '11px', fontWeight: 500, color: '#1c1c1e', fontFamily: '-apple-system,sans-serif', flex: 1 }}>{g.label}</span>
                                     <button
-                                        onClick={e => { e.stopPropagation(); setIppucVis(v => ({ ...v, [g.id]: !v[g.id] })); }}
+                                        onClick={e => { e.stopPropagation(); onToggleLayer?.(IPPUC_VIS_KEY_TO_LAYER_ID[g.id]); }}
                                         style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px 3px', color: on ? '#3b82f6' : '#c7c7cc', fontSize: '11px', display: 'flex', alignItems: 'center', flexShrink: 0 }}
                                         title={on ? 'Ocultar camada' : 'Mostrar camada'}
                                     >
@@ -1859,6 +1903,14 @@ const SwipeCompare = ({ map, active, panelOpen = false, layers, layerVisibility,
                             </button>
                         </div>
                     </div>
+                    {onToggleLayer && (() => {
+                        const allIppucOn = IPPUC_GROUPS.every(g => ippucVis[g.id]);
+                        return (
+                            <button onClick={() => IPPUC_GROUPS.forEach(g => { if (allIppucOn ? ippucVis[g.id] : !ippucVis[g.id]) onToggleLayer!(IPPUC_VIS_KEY_TO_LAYER_ID[g.id]); })} style={{ width: '100%', marginTop: '6px', fontSize: '9px', fontWeight: 600, color: allIppucOn ? '#ef4444' : '#3b82f6', background: allIppucOn ? 'rgba(239,68,68,0.08)' : 'rgba(59,130,246,0.08)', border: `1px solid ${allIppucOn ? 'rgba(239,68,68,0.25)' : 'rgba(59,130,246,0.25)'}`, borderRadius: '6px', padding: '4px 0', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                                {allIppucOn ? 'Desativar todas' : 'Ativar todas'}
+                            </button>
+                        );
+                    })()}
 
                 </div>
             </>}
@@ -1955,7 +2007,7 @@ const SwipeCompare = ({ map, active, panelOpen = false, layers, layerVisibility,
                                         {detailEntries.map(([k, v]) => (
                                             <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, padding: '6px 0', borderBottom: '1px solid rgba(0,0,0,0.05)' }}>
                                                 <span style={{ fontSize: 11, fontWeight: 600, color: '#8e8e93', textTransform: 'uppercase', letterSpacing: '.05em', whiteSpace: 'nowrap', flexShrink: 0 }}>{k}</span>
-                                                <span style={{ fontSize: 12, fontWeight: 500, color: '#1c1c1e', textAlign: 'right', wordBreak: 'break-word' }}>{formatVal(v)}</span>
+                                                <span style={{ fontSize: 12, fontWeight: 500, color: '#1c1c1e', textAlign: 'right', wordBreak: 'break-word' }}>{formatVal(v)}{getUnit(k)}</span>
                                             </div>
                                         ))}
                                     </div>
@@ -1988,15 +2040,16 @@ const SwipeCompare = ({ map, active, panelOpen = false, layers, layerVisibility,
                                                 <img src={allUrls[0]} style={{ width: '100%', height: 'auto', maxHeight: 420, objectFit: 'contain', background: 'rgba(0,0,0,0.04)', borderRadius: 10, border: '1px solid rgba(0,0,0,0.08)', cursor: 'zoom-in', display: 'block' }} />
                                             )}
                                         </div>
-                                    )}
+                                    )
+                                    }
                                 </div>
                             )}
                             {expandedTab === 'legenda' && (
                                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                    {hasLegend && <LegendContent layers={visibleLayers} />}
+                                    {hasLegend && <LegendContent layers={visibleLayers} allLayers={(layers ?? []).filter(l => !l.downloadOnly && !l.compareOnly)} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} onSetLayersVisible={(ids, _vis) => ids.forEach(id => onToggleLayer?.(id))} compareActive={active} />}
                                     {hasLegend && <div style={{ margin: '6px 14px', borderTop: '1px solid rgba(0,0,0,0.08)' }} />}
                                     <div style={{ padding: '4px 14px 8px' }}>
-                                        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.09em', color: '#8e8e93', textTransform: 'uppercase', marginBottom: 8, fontFamily: '-apple-system,sans-serif' }}>Mapa Cadastral IPPUC</div>
+                                        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.09em', color: '#8e8e93', textTransform: 'uppercase', fontFamily: '-apple-system,sans-serif', marginBottom: 8 }}>Mapa Cadastral IPPUC</div>
                                         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                                             {IPPUC_GROUPS.map(g => (
                                                 <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -2013,6 +2066,14 @@ const SwipeCompare = ({ map, active, panelOpen = false, layers, layerVisibility,
                                                 <span style={{ fontSize: 12, fontWeight: 500, color: '#1c1c1e', fontFamily: "-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif" }}>Ortofoto</span>
                                             </div>
                                         </div>
+                                        {onToggleLayer && (() => {
+                                            const allIppucOn = IPPUC_GROUPS.every(g => ippucVis[g.id]);
+                                            return (
+                                                <button onClick={() => IPPUC_GROUPS.forEach(g => { if (allIppucOn ? ippucVis[g.id] : !ippucVis[g.id]) onToggleLayer!(IPPUC_VIS_KEY_TO_LAYER_ID[g.id]); })} style={{ width: '100%', marginTop: '8px', fontSize: '10px', fontWeight: 600, color: allIppucOn ? '#ef4444' : '#3b82f6', background: allIppucOn ? 'rgba(239,68,68,0.08)' : 'rgba(59,130,246,0.08)', border: `1px solid ${allIppucOn ? 'rgba(239,68,68,0.25)' : 'rgba(59,130,246,0.25)'}`, borderRadius: '7px', padding: '5px 0', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                                                    {allIppucOn ? 'Desativar todas' : 'Ativar todas'}
+                                                </button>
+                                            );
+                                        })()}
                                     </div>
                                 </div>
                             )}
@@ -2037,13 +2098,14 @@ interface MapProps {
     attrVisible?: boolean;
     reportsVisible?: boolean;
     onToggleLayer?: (id: string) => void;
+    onSetLayersVisible?: (ids: string[], visible: boolean) => void;
     sidebarOpen?: boolean;
     footerHidden?: boolean;
     compareMode?: boolean;
     onExpandedPanelWidth?: (w: number) => void;
 }
 
-const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false, attrVisible = false, reportsVisible = false, onToggleLayer, sidebarOpen = false, footerHidden = true, compareMode = false, onExpandedPanelWidth }: MapProps) => {
+const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloadVisible = false, attrVisible = false, reportsVisible = false, onToggleLayer, onSetLayersVisible, sidebarOpen = false, footerHidden = true, compareMode = false, onExpandedPanelWidth }: MapProps) => {
     const mapRef = useRef<HTMLDivElement>(null);
     const olMapRef = useRef<OLMap | null>(null);
     const [olMap, setOlMap] = useState<OLMap | null>(null);
@@ -2113,7 +2175,7 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
                 <DrawingToolbar map={olMap} hidden={sidebarOpen} />
                 {!isMobile && <CoordsListener map={olMap} onMove={handleCoordsMove} onOut={handleCoordsOut} />}
 
-                {layers.filter(l => !l.downloadOnly && !l.compareOnly).map(layer => (
+                {layers.filter(l => !l.downloadOnly && (!l.compareOnly || !compareMode)).map(layer => (
                     layer.type === 'tiles'
                         ? <TileLayerComp key={layer.id} layer={layer} visible={layerVisibility[layer.id] ?? true} map={olMap} />
                         : layer.type === 'raster'
@@ -2150,8 +2212,8 @@ const Map = ({ baseLayer, layers, layerVisibility, legendVisible = true, downloa
                 )}
 
                 {isMobile
-                    ? <MapPanelSheet layers={layers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} reportsVisible={!!reportsVisible} />
-                    : !swipeExpanded && (legendVisible || downloadVisible || attrVisible || reportsVisible) && <MapPanel layers={layers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} reportsVisible={!!reportsVisible} />
+                    ? <MapPanelSheet layers={layers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} onSetLayersVisible={onSetLayersVisible} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} reportsVisible={!!reportsVisible} compareActive={compareMode} />
+                    : !swipeExpanded && (legendVisible || downloadVisible || attrVisible || reportsVisible) && <MapPanel layers={layers} layerVisibility={layerVisibility} onToggleLayer={onToggleLayer} onSetLayersVisible={onSetLayersVisible} legendVisible={!!legendVisible} downloadVisible={!!downloadVisible} attrVisible={!!attrVisible} reportsVisible={!!reportsVisible} compareActive={compareMode} />
                 }
 
                 <div
