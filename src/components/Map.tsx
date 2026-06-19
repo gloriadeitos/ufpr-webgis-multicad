@@ -1409,12 +1409,13 @@ const SwipeCompare = ({ map, active, panelOpen = false, layers, layerVisibility,
 
         (async () => {
             try {
-                // Ortofoto Esri World Imagery — lado direito do swipe
+                // Ortofoto 2019 IPPUC — lado direito do swipe
                 const ortoimgLayer = new TileLayer({
                     source: new XYZ({
-                        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-                        maxZoom: 19,
-                        attributions: '© Esri, Maxar, Earthstar Geographics',
+                        url: 'https://geocuritiba.ippuc.org.br/server/rest/services/Hosted/Ortofotos2019/MapServer/WMTS/tile/1.0.0/Hosted_Ortofotos2019/default/GoogleMapsCompatible/{z}/{y}/{x}',
+                        maxZoom: 23,
+                        crossOrigin: 'anonymous',
+                        attributions: '© IPPUC – Ortofoto 2019',
                     }),
                     zIndex: 4,
                 });
