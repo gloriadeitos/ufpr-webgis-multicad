@@ -64,7 +64,7 @@ const AttributeTable = ({ layers, height, onHeightChange, onClose, onResizeStart
     const MONO_LAYER_IDS = new Set(['pontos_controle', 'pontos_apoio']);
     const hasMonoCol = MONO_LAYER_IDS.has(activeTab);
     const getMonoUrl = (name: string | undefined) => {
-        const m = name?.match(/^AP(\d+)$/i);
+        const m = name?.match(/^A(\d+)$/i);
         return m ? `${import.meta.env.BASE_URL}Produtos/Monografias/MonografiaA${String(parseInt(m[1], 10)).padStart(2, '0')}.pdf` : null;
     };
 

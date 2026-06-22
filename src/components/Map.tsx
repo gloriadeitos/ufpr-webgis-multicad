@@ -687,7 +687,7 @@ const GeoJSONLayer = ({ layer, visible, map }: { layer: LayerConfig; visible: bo
                         <span style="font-size:12px;font-weight:500;color:#1c1c1e;text-align:right;word-break:break-word">${formatVal(v)}${getUnit(k)}</span>
                     </div>`).join('');
 
-                const monoMatch = (props['Name'] as string | undefined)?.match(/^AP(\d+)$/i);
+                const monoMatch = (props['Name'] as string | undefined)?.match(/^A(\d+)$/i);
                 const monoNum = monoMatch ? parseInt(monoMatch[1], 10) : null;
                 const monoUrl = monoNum
                     ? `${import.meta.env.BASE_URL}Produtos/Monografias/MonografiaA${String(monoNum).padStart(2, '0')}.pdf`
