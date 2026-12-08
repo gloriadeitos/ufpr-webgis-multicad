@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+<Document>
+  <name>Pontos de Levantamento</name>
+  <description>Pontos de Controle e Apoio - UFPR CTM</description>
+  <Placemark>
+    <name>AP01</name>
+    <description>Control Point</description>
+    <Style><IconStyle><color>ff2255ff</color><scale>1.0</scale></IconStyle></Style>
+    <Point><coordinates>-49.22841925,-25.45678209,918.205</coordinates></Point>
+  </Placemark>
+  <Placemark>
+    <name>AP02</name>
+    <description>Check Point</description>
+    <Style><IconStyle><color>ff00aaff</color><scale>1.0</scale></IconStyle></Style>
+    <Point><coordinates>-49.22815863,-25.45623742,918.951</coordinates></Point>
+  </Placemark>
+  <Placemark>
+    <name>AP03</name>
+    <description>Control Point</description>
+    <Style><IconStyle><color>ff2255ff</color><scale>1.0</scale></IconStyle></Style>
+    <Point><coordinates>-49.22785339,-25.45586015,919.056</coordinates></Point>
+  </Placemark>
+  <Placemark>
+    <name>AP04</name>
+    <description>Check Point</description>
+    <Style><IconStyle><color>ff00aaff</color><scale>1.0</scale></IconStyle></Style>
+    <Point><coordinates>-49.22748404,-25.45592055,918.375</coordinates></Point>
+  </Placemark>
+  <Placemark>
+    <name>AP05</name>
+    <description>Control Point</description>
+    <Style><IconStyle><color>ff2255ff</color><scale>1.0</scale></IconStyle></Style>
+    <Point><coordinates>-49.22698726,-25.456247,917.251</coordinates></Point>
+  </Placemark>
+  <Placemark>
+    <name>AP06</name>
+    <description>Control Point</description>
+    <Style><IconStyle><color>ff2255ff</color><scale>1.0</scale></IconStyle></Style>
+    <Point><coordinates>-49.22653731,-25.45628196,916.519</coordinates></Point>
+  </Placemark>
+  <Placemark>
+    <name>AP07</name>
+    <description>Control Point</description>
+    <Style><IconStyle><color>ff2255ff</color><scale>1.0</scale></IconStyle></Style>
+    <Point><coordinates>-49.22614554,-25.45659779,915.929</coordinates></Point>
+  </Placemark>
+  <Placemark>
+    <name>AP08</name>
+    <description>Check Point</description>
+    <Style><IconStyle><color>ff00aaff</color><scale>1.0</scale></IconStyle></Style>
+    <Point><coordinates>-49.22630487,-25.45693062,915.054</coordinates></Point>
+  </Placemark>
+  <Placemark>
+    <name>AP09</name>
+    <description>Control Point</description>
+    <Style><IconStyle><color>ff2255ff</color><scale>1.0</scale></IconStyle></Style>
+    <Point><coordinates>-49.22637335,-25.45727058,914.308</coordinates></Point>
+  </Placemark>
+  <Placemark>
+    <name>AP10</name>
+    <description>Check Point</description>
+    <Style><IconStyle><color>ff00aaff</color><scale>1.0</scale></IconStyle></Style>
+    <Point><coordinates>-49.22662436,-25.45756121,913.676</coordinates></Point>
+  </Placemark>
+  <Placemark>
+    <name>AP11</name>
+    <description>Control Point</description>
+    <Style><IconStyle><color>ff2255ff</color><scale>1.0</scale></IconStyle></Style>
+    <Point><coordinates>-49.22697176,-25.45752291,914.331</coordinates></Point>
+  </Placemark>
+  <Placemark>
+    <name>AP12</name>
+    <description>Control Point</description>
+    <Style><IconStyle><color>ff2255ff</color><scale>1.0</scale></IconStyle></Style>
+    <Point><coordinates>-49.22763232,-25.45727919,915.998</coordinates></Point>
+  </Placemark>
+  <Placemark>
+    <name>AP13</name>
+    <description>Control Point</description>
+    <Style><IconStyle><color>ff2255ff</color><scale>1.0</scale></IconStyle></Style>
+    <Point><coordinates>-49.22726051,-25.45681688,916.57</coordinates></Point>
+  </Placemark>
+  <Placemark>
+    <name>AP14</name>
+    <description>Check Point</description>
+    <Style><IconStyle><color>ff00aaff</color><scale>1.0</scale></IconStyle></Style>
+    <Point><coordinates>-49.22810786,-25.45708178,917.095</coordinates></Point>
+  </Placemark>
+</Document>
+</kml>

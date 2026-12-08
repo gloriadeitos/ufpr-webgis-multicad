@@ -1,0 +1,16 @@
+{
+"type": "FeatureCollection",
+"name": "pontos_controle",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::4979" } },
+"features": [
+{ "type": "Feature", "properties": { "Name": "A01", "Type": "Ponto de controle", "Elevation": 918.205 }, "geometry": { "type": "Point", "coordinates": [ -49.22841925, -25.45678209, 918.205 ] } },
+{ "type": "Feature", "properties": { "Name": "A03", "Type": "Ponto de controle", "Elevation": 919.056 }, "geometry": { "type": "Point", "coordinates": [ -49.22785339, -25.45586015, 919.056 ] } },
+{ "type": "Feature", "properties": { "Name": "A05", "Type": "Ponto de controle", "Elevation": 917.251 }, "geometry": { "type": "Point", "coordinates": [ -49.22698726, -25.456247, 917.251 ] } },
+{ "type": "Feature", "properties": { "Name": "A06", "Type": "Ponto de controle", "Elevation": 916.519 }, "geometry": { "type": "Point", "coordinates": [ -49.22653731, -25.45628196, 916.519 ] } },
+{ "type": "Feature", "properties": { "Name": "A07", "Type": "Ponto de controle", "Elevation": 915.929 }, "geometry": { "type": "Point", "coordinates": [ -49.22614554, -25.45659779, 915.929 ] } },
+{ "type": "Feature", "properties": { "Name": "A09", "Type": "Ponto de controle", "Elevation": 914.308 }, "geometry": { "type": "Point", "coordinates": [ -49.22637335, -25.45727058, 914.308 ] } },
+{ "type": "Feature", "properties": { "Name": "A11", "Type": "Ponto de controle", "Elevation": 914.331 }, "geometry": { "type": "Point", "coordinates": [ -49.22697176, -25.45752291, 914.331 ] } },
+{ "type": "Feature", "properties": { "Name": "A12", "Type": "Ponto de controle", "Elevation": 915.998 }, "geometry": { "type": "Point", "coordinates": [ -49.22763232, -25.45727919, 915.998 ] } },
+{ "type": "Feature", "properties": { "Name": "A13", "Type": "Ponto de controle", "Elevation": 916.57 }, "geometry": { "type": "Point", "coordinates": [ -49.22726051, -25.45681688, 916.57 ] } }
+]
+}
